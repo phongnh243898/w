@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>M3U8 Local Player</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15"></script>
+  <style>
+    :root {
+      --bg-app: #09090b;
+      --bg-sidebar: #121216;
+      --bg-input: #1a1a20;
+      --bg-hover: #24242c;
+      --border: #27272f;
+      --text-main: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --sidebar-width: 332px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      height: 100dvh;
+      display: flex;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(3px);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sidebar {
+      width: var(--sidebar-width);
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      flex-shrink: 0;
+      transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 50;
+    }
+
+    .sidebar.collapsed {
+      margin-left: calc(var(--sidebar-width) * -1);
+    }
+
+    .sidebar-header {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.02rem;
+      letter-spacing: -0.02em;
+    }
+
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 0.82rem;
+      color: #fff;
+    }
+
+    .close-sidebar-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      transition: 0.15s;
+    }
+
+    .close-sidebar-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sidebar-body::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .sidebar-body::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 99px;
+    }
+
+    .section-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .hint-text {
+      font-size: 0.75rem;
+      color: var(--accent);
+      min-height: 15px;
+      word-break: break-all;
+    }
+
+    .error-banner {
+      font-size: 0.78rem;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: none;
+      word-break: break-word;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    input[type="text"],
+    input[type="file"],
+    select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+
+    input[type="file"] {
+      padding: 7px 10px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 4px 9px;
+      border-radius: 6px;
+      margin-right: 8px;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+
+    .slice-input {
+      font-family: "Fira Code", Consolas, monospace !important;
+      color: var(--accent) !important;
+      font-weight: 600;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      accent-color: var(--primary);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-ghost {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-hover);
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .history-header span {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .clear-history-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .clear-history-btn:hover {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-empty {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--bg-input);
+      border: 1px dashed var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .history-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .history-item:hover {
+      background: var(--bg-hover);
+      border-color: #3f3f4c;
+    }
+
+    .history-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .history-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+
+    .history-slice {
+      color: var(--accent);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+
+    .del-item-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .del-item-btn:hover {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    .sidebar-footer {
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-sidebar);
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-play {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn-play:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-play:active {
+      transform: scale(0.98);
+    }
+
+    .btn-unload {
+      background: var(--bg-input);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 0 13px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .btn-unload:hover {
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      background: #000;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .top-floating-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.2s;
+    }
+
+    .toggle-btn {
+      background: rgba(18, 18, 22, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s;
+    }
+
+    .toggle-btn:hover {
+      background: rgba(36, 36, 44, 0.92);
+    }
+
+    .lock-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 35;
+      background: rgba(18, 18, 22, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.2s;
+    }
+
+    .lock-btn.locked {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
+
+    .player-container {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      touch-action: none;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      max-height: 100dvh;
+      object-fit: contain;
+      background: #000;
+      position: relative;
+      z-index: 12;
+    }
+
+    .brightness-layer {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .gesture-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+    }
+
+    .gesture-layer.pass-through {
+      pointer-events: none;
+    }
+
+    .gesture-layer.locked-mode {
+      pointer-events: auto;
+      z-index: 30;
+    }
+
+    .gesture-hud {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(12, 12, 16, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      z-index: 28;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .gesture-hud.visible {
+      opacity: 1;
+    }
+
+    .main-area.locked-ui video {
+      pointer-events: none;
+    }
+
+    .main-area.locked-ui .top-floating-bar {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        margin-left: 0 !important;
+        transform: translateX(0);
+        width: 86vw;
+        max-width: 340px;
+      }
+
+      .sidebar.collapsed {
+        transform: translateX(-100%);
+      }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop active" id="backdrop" onclick="toggleSidebar(false)"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">▶</div>
+        <span>M3U8 Local</span>
+      </div>
+      <button class="close-sidebar-btn" onclick="toggleSidebar(false)" title="Thu gọn menu">✕</button>
+    </div>
+
+    <div class="sidebar-body">
+      <div class="field">
+        <label for="folderInput">Chọn thư mục (chứa videos.m3u8 &amp; segments/)</label>
+        <input type="file" id="folderInput" webkitdirectory directory multiple onchange="handleFolderSelected()" />
+        <div id="folderHint" class="hint-text"></div>
+      </div>
+
+      <div class="field" id="m3u8SelectField" style="display:none;">
+        <label for="m3u8Select">Playlist trong thư mục</label>
+        <select id="m3u8Select" onchange="handlePlaylistChoiceChange()"></select>
+      </div>
+
+      <div class="field">
+        <label for="baseUrlInput">Base URL (Chỉ dùng nếu segment là link online)</label>
+        <input type="text" id="baseUrlInput" placeholder="Để trống khi phát từ thư mục máy" />
+      </div>
+
+      <div class="field">
+        <label for="sliceExpr">Cắt Segment (Python Slice)</label>
+        <input type="text" id="sliceExpr" class="slice-input" placeholder="VD: [48:] hoặc [48:-16]" onkeydown="if(event.key==='Enter') startPlayback()" />
+        <label class="checkbox-row">
+          <input type="checkbox" id="autoSync0x47" />
+          <span>Tự động cắt tới byte 0x47 (MPEG-TS Sync)</span>
+        </label>
+      </div>
+
+      <div id="errorBanner" class="error-banner"></div>
+
+      <div class="section-divider"></div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="qualitySelect">Độ phân giải</label>
+          <select id="qualitySelect" onchange="changeQuality()">
+            <option value="-1">Tự động</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="speedSelect">Tốc độ</label>
+          <select id="speedSelect" onchange="changeSpeed()">
+            <option value="0.5">0.5x</option>
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2.0x</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-ghost" onclick="togglePiP()">
+        <span>⧉</span>
+        <span>Picture-in-Picture</span>
+      </button>
+
+      <div class="section-divider"></div>
+
+      <div class="history-header">
+        <span>Cấu hình đã lưu (Hash)</span>
+        <button class="clear-history-btn" onclick="clearHistory()">Xóa hết</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn-play" onclick="startPlayback()">
+        <span>▶</span>
+        <span>Phát Video</span>
+      </button>
+      <button class="btn-unload" onclick="unloadAllResources()" title="Dừng và giải phóng toàn bộ RAM">
+        Dọn RAM
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-area" id="mainArea">
+    <div class="top-floating-bar">
+      <button class="toggle-btn" id="openSidebarBtn" onclick="toggleSidebar()">
+        <span>☰</span>
+        <span>Menu</span>
+      </button>
+    </div>
+
+    <button class="lock-btn" id="lockBtn" onclick="toggleLock()" title="Khóa / Mở khóa">
+      <span id="lockIcon">🔓</span>
+    </button>
+
+    <div class="player-container" id="playerContainer">
+      <video id="videoPlayer" controls playsinline></video>
+      <div class="brightness-layer" id="brightnessLayer"></div>
+      <div class="gesture-layer" id="gestureLayer"></div>
+      <div class="gesture-hud" id="gestureHud"></div>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "m3u8_local_player_hash_meta_v2";
+    let hlsInstance = null;
+    let manifestBlobUrl = null;
+    let isSidebarOpen = true;
+    let isLocked = false;
+    let brightness = 1.0;
+    let hudTimer = null;
+    let controlHideTimer = null;
+
+    // Chỉ lưu tham chiếu File nhẹ (không đọc dữ liệu vào RAM cho tới khi segment được yêu cầu)
+    const indexedFiles = new Map();
+    const m3u8Entries = [];
+    const activeBlobUrls = new Set();
+
+    const sidebar = document.getElementById("sidebar");
+    const backdrop = document.getElementById("backdrop");
+    const mainArea = document.getElementById("mainArea");
+    const videoEl = document.getElementById("videoPlayer");
+    const openSidebarBtn = document.getElementById("openSidebarBtn");
+    const historyListEl = document.getElementById("historyList");
+    const folderHint = document.getElementById("folderHint");
+    const m3u8SelectField = document.getElementById("m3u8SelectField");
+    const m3u8Select = document.getElementById("m3u8Select");
+    const errorBanner = document.getElementById("errorBanner");
+    const brightnessLayer = document.getElementById("brightnessLayer");
+    const gestureLayer = document.getElementById("gestureLayer");
+    const gestureHud = document.getElementById("gestureHud");
+    const lockBtn = document.getElementById("lockBtn");
+    const lockIcon = document.getElementById("lockIcon");
+
+    function showError(msg) {
+      if (!msg) {
+        errorBanner.textContent = "";
+        errorBanner.classList.remove("visible");
+        return;
+      }
+      errorBanner.textContent = msg;
+      errorBanner.classList.add("visible");
+    }
+
+    function trackBlobUrl(blob) {
+      const url = URL.createObjectURL(blob);
+      activeBlobUrls.add(url);
+      return url;
+    }
+
+    function revokeTrackedBlobUrl(url) {
+      if (!url) return;
+      if (activeBlobUrls.has(url)) {
+        URL.revokeObjectURL(url);
+        activeBlobUrls.delete(url);
+      }
+    }
+
+    function revokeAllActiveBlobUrls() {
+      for (const url of activeBlobUrls) {
+        URL.revokeObjectURL(url);
+      }
+      activeBlobUrls.clear();
+      manifestBlobUrl = null;
+    }
+
+    // Hủy sạch HLS instance, MediaSource buffer và mọi Blob URL đang tồn tại
+    function destroyPlaybackInstance() {
+      if (hlsInstance) {
+        try {
+          hlsInstance.stopLoad();
+          hlsInstance.detachMedia();
+          hlsInstance.destroy();
+        } catch {}
+        hlsInstance = null;
+      }
+
+      try {
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      } catch {}
+
+      revokeAllActiveBlobUrls();
+      document.getElementById("qualitySelect").innerHTML = '<option value="-1">Tự động</option>';
+    }
+
+    function unloadAllResources() {
+      destroyPlaybackInstance();
+      indexedFiles.clear();
+      m3u8Entries.length = 0;
+      const folderInput = document.getElementById("folderInput");
+      if (folderInput) folderInput.value = "";
+      m3u8Select.innerHTML = "";
+      m3u8SelectField.style.display = "none";
+      folderHint.textContent = "Đã giải phóng bộ nhớ & dừng phát.";
+      showError("");
+    }
+
+    window.addEventListener("beforeunload", destroyPlaybackInstance);
+
+    function computeContentHash(str) {
+      let h1 = 0x811c9dc5;
+      let h2 = 0x01000193;
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= c;
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function showHud(text) {
+      gestureHud.textContent = text;
+      gestureHud.classList.add("visible");
+      clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => {
+        gestureHud.classList.remove("visible");
+      }, 650);
+    }
+
+    function revealVideoControlsTemporarily() {
+      if (isLocked) return;
+      videoEl.controls = true;
+      gestureLayer.classList.add("pass-through");
+      clearTimeout(controlHideTimer);
+      controlHideTimer = setTimeout(() => {
+        if (!isLocked) {
+          gestureLayer.classList.remove("pass-through");
+        }
+      }, 3200);
+    }
+
+    function setBrightness(val) {
+      brightness = Math.max(0.2, Math.min(1.0, val));
+      brightnessLayer.style.opacity = String(1 - brightness);
+      showHud(`☀ ${Math.round(brightness * 100)}%`);
+    }
+
+    function setVolumeLevel(val) {
+      const clamped = Math.max(0, Math.min(1, val));
+      videoEl.volume = clamped;
+      videoEl.muted = clamped === 0;
+      showHud(`🔊 ${Math.round(clamped * 100)}%`);
+    }
+
+    function toggleLock() {
+      isLocked = !isLocked;
+      mainArea.classList.toggle("locked-ui", isLocked);
+      gestureLayer.classList.toggle("locked-mode", isLocked);
+      gestureLayer.classList.remove("pass-through");
+      videoEl.controls = !isLocked;
+      lockBtn.classList.toggle("locked", isLocked);
+      lockIcon.textContent = isLocked ? "🔒" : "🔓";
+      if (isLocked && isSidebarOpen) {
+        toggleSidebar(false);
+      }
+      showHud(isLocked ? "🔒" : "🔓");
+    }
+
+    function calculateAdaptiveSeekDelta(dx, containerWidth) {
+      const sign = dx >= 0 ? 1 : -1;
+      const dist = Math.abs(dx);
+      const norm = Math.max(0, dist / Math.max(240, containerWidth || 400));
+      const ratio = 0.06 + Math.pow(norm, 1.85) * 1.45;
+      return sign * dist * ratio;
+    }
+
+    (function setupGestures() {
+      let startX = 0;
+      let startY = 0;
+      let startTime = 0;
+      let startBrightness = 1;
+      let startVolume = 1;
+      let gestureAxis = null;
+      let pendingSeekTime = null;
+      let movedFar = false;
+
+      function onPointerDown(e) {
+        if (isLocked) return;
+        const pt = e.touches ? e.touches[0] : e;
+        const rect = gestureLayer.getBoundingClientRect();
+        startX = pt.clientX;
+        startY = pt.clientY;
+        startTime = videoEl.currentTime || 0;
+        startBrightness = brightness;
+        startVolume = videoEl.muted ? 0 : videoEl.volume;
+        gestureAxis = null;
+        pendingSeekTime = null;
+        movedFar = false;
+
+        const relX = (startX - rect.left) / rect.width;
+        gestureLayer.dataset.side = relX < 0.5 ? "left" : "right";
+      }
+
+      function onPointerMove(e) {
+        if (isLocked) return;
+        const pt = e.touches ? e.touches[0] : e;
+        const dx = pt.clientX - startX;
+        const dy = pt.clientY - startY;
+
+        if (!gestureAxis) {
+          if (Math.abs(dx) > 14 || Math.abs(dy) > 14) {
+            movedFar = true;
+            if (Math.abs(dx) > Math.abs(dy)) {
+              gestureAxis = "h";
+            } else {
+              gestureAxis = gestureLayer.dataset.side === "left" ? "v-left" : "v-right";
+            }
+          } else {
+            return;
+          }
+        }
+
+        if (gestureAxis === "h") {
+          const width = gestureLayer.clientWidth || window.innerWidth || 400;
+          const seekDelta = calculateAdaptiveSeekDelta(dx, width);
+          const target = Math.max(0, Math.min(videoEl.duration || Infinity, startTime + seekDelta));
+          pendingSeekTime = target;
+          const diffSec = Math.round(target - startTime);
+          const sign = diffSec >= 0 ? "+" : "";
+          const rateFactor = (Math.abs(seekDelta) / Math.max(1, Math.abs(dx))).toFixed(2);
+          showHud(`⏩ ${sign}${diffSec}s (${formatTime(target)}) · x${rateFactor}`);
+        } else if (gestureAxis === "v-left") {
+          const delta = -dy / 180;
+          setBrightness(startBrightness + delta);
+        } else if (gestureAxis === "v-right") {
+          const delta = -dy / 180;
+          setVolumeLevel(startVolume + delta);
+        }
+      }
+
+      function onPointerUp() {
+        if (isLocked) return;
+        if (gestureAxis === "h" && pendingSeekTime !== null && Number.isFinite(pendingSeekTime)) {
+          videoEl.currentTime = pendingSeekTime;
+        } else if (!movedFar) {
+          revealVideoControlsTemporarily();
+        }
+        gestureAxis = null;
+        pendingSeekTime = null;
+        movedFar = false;
+      }
+
+      gestureLayer.addEventListener("touchstart", onPointerDown, { passive: true });
+      gestureLayer.addEventListener("touchmove", onPointerMove, { passive: true });
+      gestureLayer.addEventListener("touchend", onPointerUp, { passive: true });
+
+      gestureLayer.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        onPointerDown(e);
+        const moveHandler = (ev) => onPointerMove(ev);
+        const upHandler = (ev) => {
+          onPointerUp(ev);
+          window.removeEventListener("mousemove", moveHandler);
+          window.removeEventListener("mouseup", upHandler);
+        };
+        window.addEventListener("mousemove", moveHandler);
+        window.addEventListener("mouseup", upHandler);
+      });
+
+      videoEl.addEventListener("mousemove", () => {
+        if (!isLocked) {
+          clearTimeout(controlHideTimer);
+          controlHideTimer = setTimeout(() => {
+            if (!isLocked) {
+              gestureLayer.classList.remove("pass-through");
+            }
+          }, 2600);
+        }
+      });
+    })();
+
+    (function setupKeyControls() {
+      const keyState = { key: null, streak: 0, lastTime: 0 };
+
+      function getStepMultiplier(keyName) {
+        const now = Date.now();
+        if (keyState.key === keyName && now - keyState.lastTime < 650) {
+          keyState.streak += 1;
+        } else {
+          keyState.key = keyName;
+          keyState.streak = 0;
+        }
+        keyState.lastTime = now;
+        return Math.min(6, 1 + Math.pow(keyState.streak, 1.35) * 0.25);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (isLocked) return;
+        const activeTag = document.activeElement ? document.activeElement.tagName : "";
+        if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") return;
+
+        const k = e.key;
+        if (e.code === "Space" || k === " ") {
+          e.preventDefault();
+          if (videoEl.paused) {
+            videoEl.play().catch(() => {});
+            showHud("▶ Play");
+          } else {
+            videoEl.pause();
+            showHud("⏸ Pause");
+          }
+        } else if (k === "ArrowLeft" || k === "MediaTrackPrevious" || k === "Prev") {
+          e.preventDefault();
+          const mult = getStepMultiplier("prev");
+          const stepSec = 5 * mult;
+          const target = Math.max(0, (videoEl.currentTime || 0) - stepSec);
+          videoEl.currentTime = target;
+          showHud(`⏪ -${stepSec.toFixed(1)}s (${formatTime(target)}) · x${mult.toFixed(1)}`);
+        } else if (k === "ArrowRight" || k === "MediaTrackNext" || k === "Next") {
+          e.preventDefault();
+          const mult = getStepMultiplier("next");
+          const stepSec = 5 * mult;
+          const target = Math.max(0, Math.min(videoEl.duration || Infinity, (videoEl.currentTime || 0) + stepSec));
+          videoEl.currentTime = target;
+          showHud(`⏩ +${stepSec.toFixed(1)}s (${formatTime(target)}) · x${mult.toFixed(1)}`);
+        } else if (k === "ArrowUp" || k === "Up") {
+          e.preventDefault();
+          const mult = getStepMultiplier("up");
+          const delta = 0.05 * mult;
+          const currentVol = videoEl.muted ? 0 : videoEl.volume;
+          setVolumeLevel(currentVol + delta);
+        } else if (k === "ArrowDown" || k === "Down") {
+          e.preventDefault();
+          const mult = getStepMultiplier("down");
+          const delta = 0.05 * mult;
+          const currentVol = videoEl.muted ? 0 : videoEl.volume;
+          setVolumeLevel(currentVol - delta);
+        }
+      });
+    })();
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "00:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateSidebarUI() {
+      sidebar.classList.toggle("collapsed", !isSidebarOpen);
+      const isMobile = window.innerWidth <= 768;
+      backdrop.classList.toggle("active", isSidebarOpen && isMobile);
+      openSidebarBtn.classList.toggle("hidden", isSidebarOpen && !isMobile);
+    }
+
+    function toggleSidebar(forceState) {
+      if (isLocked) return;
+      isSidebarOpen = typeof forceState === "boolean" ? forceState : !isSidebarOpen;
+      updateSidebarUI();
+    }
+
+    window.addEventListener("resize", updateSidebarUI);
+    updateSidebarUI();
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
+      } catch {}
+    }
+
+    function upsertHistoryEntry(entry) {
+      const list = loadHistory().filter((item) => item.hash !== entry.hash);
+      list.unshift({
+        hash: entry.hash,
+        fileName: entry.fileName,
+        baseUrl: entry.baseUrl,
+        sliceExpr: entry.sliceExpr,
+        autoSync: Boolean(entry.autoSync),
+        updatedAt: Date.now(),
+      });
+      saveHistory(list);
+      renderHistory();
+    }
+
+    function deleteHistoryEntry(hash, event) {
+      event.stopPropagation();
+      const list = loadHistory().filter((item) => item.hash !== hash);
+      saveHistory(list);
+      renderHistory();
+    }
+
+    function clearHistory() {
+      saveHistory([]);
+      renderHistory();
+    }
+
+    function findEntryByHash(hash) {
+      return loadHistory().find((item) => item.hash === hash) || null;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderHistory() {
+      const list = loadHistory();
+      if (list.length === 0) {
+        historyListEl.innerHTML = `<div class="history-empty">Chưa có cấu hình nào được lưu.</div>`;
+        return;
+      }
+
+      historyListEl.innerHTML = list
+        .map((item) => {
+          const sliceLabel = item.sliceExpr || (item.autoSync ? "Auto 0x47" : "Gốc");
+          const shortHash = item.hash.slice(0, 8);
+          return `
+            <div class="history-item">
+              <div class="history-info">
+                <div class="history-name" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</div>
+                <div class="history-meta">
+                  <span>#${escapeHtml(shortHash)}</span>
+                  <span class="history-slice">${escapeHtml(sliceLabel)}</span>
+                </div>
+              </div>
+              <button class="del-item-btn" title="Xóa" onclick="deleteHistoryEntry('${escapeHtml(item.hash)}', event)">✕</button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    renderHistory();
+
+    function normalizeRelPath(p) {
+      return String(p || "")
+        .replace(/\\/g, "/")
+        .replace(/^\.\/+/, "")
+        .replace(/^\/+/, "");
+    }
+
+    // Lập chỉ mục nhẹ toàn bộ file trong thư mục mà KHÔNG nạp nội dung byte vào RAM
+    async function handleFolderSelected() {
+      showError("");
+      destroyPlaybackInstance();
+      indexedFiles.clear();
+      m3u8Entries.length = 0;
+
+      const folderInput = document.getElementById("folderInput");
+      const files = folderInput.files;
+      if (!files || files.length === 0) {
+        m3u8SelectField.style.display = "none";
+        folderHint.textContent = "";
+        return;
+      }
+
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const rawRel = f.webkitRelativePath || f.name;
+        const parts = rawRel.split("/");
+        // Bỏ tên thư mục gốc người dùng chọn -> giữ đúng cấu trúc "./videos.m3u8" và "./segments/..."
+        const innerRel = parts.length > 1 ? parts.slice(1).join("/") : f.name;
+        const cleanRel = normalizeRelPath(innerRel);
+
+        indexedFiles.set(cleanRel, f);
+        // Lưu thêm khóa fallback theo tên file (nếu không trùng)
+        if (!indexedFiles.has(f.name)) {
+          indexedFiles.set(f.name, f);
+        }
+
+        if (/\.m3u8?$/i.test(f.name)) {
+          m3u8Entries.push({ relPath: cleanRel, file: f });
+        }
+      }
+
+      if (m3u8Entries.length === 0) {
+        m3u8SelectField.style.display = "none";
+        folderHint.textContent = `Đã quét ${files.length} file nhưng không thấy file .m3u8`;
+        showError("Không tìm thấy file .m3u8 nào trong thư mục vừa chọn.");
+        return;
+      }
+
+      // Ưu tiên chọn videos.m3u8 ở thư mục gốc nếu có
+      m3u8Entries.sort((a, b) => {
+        if (a.relPath === "videos.m3u8") return -1;
+        if (b.relPath === "videos.m3u8") return 1;
+        return a.relPath.localeCompare(b.relPath);
+      });
+
+      m3u8Select.innerHTML = m3u8Entries
+        .map((entry, idx) => `<option value="${idx}">${escapeHtml(entry.relPath)}</option>`)
+        .join("");
+
+      m3u8SelectField.style.display = m3u8Entries.length > 1 ? "flex" : "none";
+      await handlePlaylistChoiceChange();
+    }
+
+    async function handlePlaylistChoiceChange() {
+      const idx = parseInt(m3u8Select.value || "0", 10);
+      const selected = m3u8Entries[idx];
+      if (!selected) return;
+
+      const text = await selected.file.text();
+      const hash = computeContentHash(text);
+      const matched = findEntryByHash(hash);
+
+      if (matched) {
+        document.getElementById("sliceExpr").value = matched.sliceExpr || "";
+        document.getElementById("baseUrlInput").value = matched.baseUrl || "";
+        document.getElementById("autoSync0x47").checked = Boolean(matched.autoSync);
+        folderHint.textContent = `${selected.relPath} (#${hash.slice(0, 8)}) · Đã khôi phục cấu hình cũ`;
+      } else {
+        folderHint.textContent = `${selected.relPath} (#${hash.slice(0, 8)}) · ${indexedFiles.size} mục chỉ mục`;
+      }
+    }
+
+    function resolveIndexedFile(uri, playlistDir = "") {
+      if (!uri) return null;
+      // Bỏ phần query/hash và giả lập origin nếu hls.js tự ghép URL tương đối
+      let clean = uri.trim().split("?")[0].split("#")[0];
+      if (/^https?:\/\/local-folder\.invalid\//i.test(clean)) {
+        clean = clean.replace(/^https?:\/\/local-folder\.invalid\//i, "");
+      }
+      clean = normalizeRelPath(clean);
+      if (!clean) return null;
+
+      if (indexedFiles.has(clean)) return indexedFiles.get(clean);
+
+      if (playlistDir) {
+        const joined = normalizeRelPath(`${playlistDir}/${clean}`);
+        if (indexedFiles.has(joined)) return indexedFiles.get(joined);
+      }
+
+      const baseName = clean.split("/").pop();
+      if (baseName && indexedFiles.has(baseName)) return indexedFiles.get(baseName);
+
+      return null;
+    }
+
+    function parseSliceExpression(expr) {
+      const cleaned = expr.trim();
+      if (!cleaned) return null;
+
+      const match = cleaned.match(/^\[?\s*(-?\d+)?\s*:\s*(-?\d+)?\s*\]?$/);
+      if (!match) {
+        throw new Error(`Cú pháp cắt không hợp lệ: "${expr}". Hãy nhập dạng [48:] hoặc [48:-16].`);
+      }
+
+      const start = match[1] !== undefined ? parseInt(match[1], 10) : null;
+      const end = match[2] !== undefined ? parseInt(match[2], 10) : null;
+      return { start, end, raw: cleaned.startsWith("[") ? cleaned : `[${cleaned}]` };
+    }
+
+    function applyByteSlice(buffer, sliceRule, autoSync0x47) {
+      let ab = buffer;
+      if (ArrayBuffer.isView(buffer)) {
+        ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      }
+
+      if (sliceRule) {
+        const len = ab.byteLength;
+        const start = sliceRule.start === null ? 0 : sliceRule.start;
+        const end = sliceRule.end === null ? len : sliceRule.end;
+        ab = ab.slice(start, end);
+      }
+
+      if (autoSync0x47) {
+        const bytes = new Uint8Array(ab);
+        const maxScan = Math.min(bytes.length, 4096);
+        for (let i = 0; i < maxScan; i++) {
+          if (bytes[i] === 0x47 && (i + 188 >= bytes.length || bytes[i + 188] === 0x47)) {
+            ab = ab.slice(i);
+            break;
+          }
+        }
+      }
+
+      return ab;
+    }
+
+    function createFolderAwareLoader(sliceRule, autoSync0x47, playlistDir) {
+      const BaseLoader = Hls.DefaultConfig.loader;
+
+      return class FolderSegmentLoader extends BaseLoader {
+        constructor(config) {
+          super(config);
+          this._tempBlobUrl = null;
+        }
+
+        _cleanupTempUrl() {
+          if (this._tempBlobUrl) {
+            revokeTrackedBlobUrl(this._tempBlobUrl);
+            this._tempBlobUrl = null;
+          }
+        }
+
+        abort() {
+          this._cleanupTempUrl();
+          super.abort();
+        }
+
+        destroy() {
+          this._cleanupTempUrl();
+          super.destroy();
+        }
+
+        load(context, config, callbacks) {
+          this._cleanupTempUrl();
+
+          const localFile = resolveIndexedFile(context.url, playlistDir);
+          const isFragment =
+            Boolean(context.frag) ||
+            context.type === "fragment" ||
+            context.responseType === "arraybuffer";
+
+          if (localFile) {
+            // Tạo Blob URL tạm cho duy nhất file này và hủy ngay khi tải xong/lỗi/hủy
+            this._tempBlobUrl = trackBlobUrl(localFile);
+            context.url = this._tempBlobUrl;
+          }
+
+          const originalOnSuccess = callbacks.onSuccess;
+          const originalOnError = callbacks.onError;
+
+          callbacks.onSuccess = (response, stats, ctx, networkDetails) => {
+            this._cleanupTempUrl();
+            if (isFragment && (sliceRule || autoSync0x47) && response && response.data) {
+              if (response.data instanceof ArrayBuffer || ArrayBuffer.isView(response.data)) {
+                response.data = applyByteSlice(response.data, sliceRule, autoSync0x47);
+              }
+            }
+            originalOnSuccess(response, stats, ctx, networkDetails);
+          };
+
+          callbacks.onError = (error, ctx, networkDetails) => {
+            this._cleanupTempUrl();
+            if (originalOnError) originalOnError(error, ctx, networkDetails);
+          };
+
+          super.load(context, config, callbacks);
+        }
+      };
+    }
+
+    function prepareManifestContent(content, baseUrl, playlistDir) {
+      const normalizedBase = baseUrl && /^https?:\/\//i.test(baseUrl)
+        ? (baseUrl.endsWith("/") ? baseUrl : baseUrl + "/")
+        : "";
+
+      const rewriteUri = (rawUri) => {
+        const uri = rawUri.trim();
+        if (!uri || /^(https?:|blob:|data:)/i.test(uri)) return uri;
+
+        // 1. Nếu file nằm trong thư mục đã chọn -> đổi sang pseudo-URL http để hls.js không ghép thành blob:null/...
+        const matchedFile = resolveIndexedFile(uri, playlistDir);
+        if (matchedFile) {
+          const clean = normalizeRelPath(uri);
+          const fullRel = playlistDir ? normalizeRelPath(`${playlistDir}/${clean}`) : clean;
+          return `http://local-folder.invalid/${fullRel}`;
+        }
+
+        // 2. Nếu có Base URL online thì ghép URL tuyệt đối
+        if (normalizedBase) {
+          try {
+            return new URL(uri, normalizedBase).href;
+          } catch {
+            return uri;
+          }
+        }
+
+        return uri;
+      };
+
+      return content
+        .split(/\r?\n/)
+        .map((line) => {
+          const trimmed = line.trim();
+          if (!trimmed) return line;
+          if (trimmed.startsWith("#")) {
+            return line.replace(/URI="([^"]+)"/g, (_, uri) => `URI="${rewriteUri(uri)}"`);
+          }
+          return rewriteUri(trimmed);
+        })
+        .join("\n");
+    }
+
+    async function startPlayback() {
+      showError("");
+
+      if (m3u8Entries.length === 0) {
+        showError("Vui lòng chọn thư mục chứa file .m3u8 và thư mục segments!");
+        return;
+      }
+
+      const idx = parseInt(m3u8Select.value || "0", 10);
+      const selected = m3u8Entries[idx] || m3u8Entries[0];
+      const rawSliceInput = document.getElementById("sliceExpr").value.trim();
+      const autoSync0x47 = document.getElementById("autoSync0x47").checked;
+      const baseUrl = document.getElementById("baseUrlInput").value.trim();
+
+      let sliceRule = null;
+      try {
+        sliceRule = parseSliceExpression(rawSliceInput);
+      } catch (err) {
+        showError(err.message);
+        return;
+      }
+
+      // Hủy phiên phát cũ trước khi nạp phiên mới để không bao giờ cộng dồn RAM
+      destroyPlaybackInstance();
+
+      const rawText = await selected.file.text();
+      const hash = computeContentHash(rawText);
+      const playlistDir = selected.relPath.includes("/")
+        ? selected.relPath.slice(0, selected.relPath.lastIndexOf("/"))
+        : "";
+
+      upsertHistoryEntry({
+        hash,
+        fileName: selected.relPath,
+        baseUrl,
+        sliceExpr: sliceRule ? sliceRule.raw : "",
+        autoSync: autoSync0x47,
+      });
+
+      const resolvedText = prepareManifestContent(rawText, baseUrl, playlistDir);
+
+      const unresolved = resolvedText.split(/\r?\n/).some((l) => {
+        const t = l.trim();
+        return t && !t.startsWith("#") && !/^(https?:|blob:|data:)/i.test(t);
+      });
+
+      if (unresolved) {
+        showError("Thiếu file segment trong thư mục đã chọn (hoặc chưa nhập Base URL online).");
+        return;
+      }
+
+      const manifestBlob = new Blob([resolvedText], { type: "application/vnd.apple.mpegurl" });
+      manifestBlobUrl = trackBlobUrl(manifestBlob);
+
+      if (typeof Hls !== "undefined" && Hls.isSupported()) {
+        const CustomLoader = createFolderAwareLoader(sliceRule, autoSync0x47, playlistDir);
+
+        hlsInstance = new Hls({
+          loader: CustomLoader,
+          enableWorker: false,
+          lowLatencyMode: false,
+          // Giữ mức buffer gọn để tránh tích tụ RAM khi xem video dài và phản hồi tua nhanh
+          maxBufferLength: 12,
+          maxMaxBufferLength: 24,
+          backBufferLength: 10,
+          maxBufferSize: 30 * 1000 * 1000,
+        });
+
+        hlsInstance.loadSource(manifestBlobUrl);
+        hlsInstance.attachMedia(videoEl);
+
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+          showError("");
+          const qualitySelect = document.getElementById("qualitySelect");
+          data.levels.forEach((level, index) => {
+            const opt = document.createElement("option");
+            opt.value = index;
+            const res = level.height ? `${level.height}p` : `Level ${index}`;
+            const bitrate = level.bitrate ? ` (${Math.round(level.bitrate / 1000)}k)` : "";
+            opt.textContent = `${res}${bitrate}`;
+            qualitySelect.appendChild(opt);
+          });
+
+          if (window.innerWidth <= 768) {
+            toggleSidebar(false);
+          }
+          videoEl.play().catch(() => {});
+        });
+
+        hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              showError(`Lỗi tải segment (${data.details}): Kiểm tra tên file trong thư mục segments/.`);
+              hlsInstance.startLoad();
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              showError(`Lỗi giải mã (${data.details}): Đang khôi phục... Hãy kiểm tra Slice hoặc bật cắt 0x47.`);
+              hlsInstance.recoverMediaError();
+            } else {
+              showError(`Lỗi nghiêm trọng (${data.details}).`);
+              destroyPlaybackInstance();
+            }
+          }
+        });
+      } else if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+        videoEl.src = manifestBlobUrl;
+        if (window.innerWidth <= 768) {
+          toggleSidebar(false);
+        }
+        videoEl.play().catch(() => {});
+      } else {
+        showError("Trình duyệt không hỗ trợ phát M3U8.");
+      }
+    }
+
+    function changeQuality() {
+      if (!hlsInstance) return;
+      hlsInstance.currentLevel = parseInt(document.getElementById("qualitySelect").value, 10);
+    }
+
+    function changeSpeed() {
+      videoEl.playbackRate = parseFloat(document.getElementById("speedSelect").value);
+    }
+
+    async function togglePiP() {
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled) {
+          await videoEl.requestPictureInPicture();
+        }
+      } catch {}
+    }
+  </script>
+</body>
+</html>
