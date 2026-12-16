@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Giấy Viết Thông Minh — Viết & Ghi Chú</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .tool-btn {
+      transition: all 0.15s ease;
+    }
+    .tool-btn.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
+    .tool-btn:not(.active):hover {
+      background-color: #f1f5f9;
+    }
+    .color-dot {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .color-dot.active {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
+    }
+    .paper-option.active {
+      background-color: #eff6ff;
+      border-color: #3b82f6;
+      color: #1d4ed8;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden text-slate-800">
+
+  <!-- Compact Single-Line Top Toolbar -->
+  <header class="z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-2 sm:px-4 py-2 shadow-sm shrink-0">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-2">
+
+      <!-- Left: Core Writing & Erasing Tools (Icon-only on mobile, Icon+Text on PC) -->
+      <div class="flex items-center gap-0.5 sm:gap-1 bg-slate-100/90 p-1 rounded-xl shrink-0">
+        <button id="tool-pen" data-tool="pen" title="Bút bi" class="tool-btn active flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium">
+          <i data-lucide="pen-tool" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Bút bi</span>
+        </button>
+        <button id="tool-fountain" data-tool="fountain" title="Bút máy (Nét thanh đậm)" class="tool-btn flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium">
+          <i data-lucide="feather" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Bút máy</span>
+        </button>
+        <button id="tool-highlighter" data-tool="highlighter" title="Bút dạ quang" class="tool-btn flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium">
+          <i data-lucide="highlighter" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Dạ quang</span>
+        </button>
+        <button id="tool-eraser" data-tool="eraser" title="Xoá nét" class="tool-btn flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium">
+          <i data-lucide="eraser" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Xoá</span>
+        </button>
+        <button id="tool-pan" data-tool="pan" title="Kéo trang giấy (an toàn tránh chạm nhầm)" class="tool-btn flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium">
+          <i data-lucide="hand" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Kéo</span>
+        </button>
+      </div>
+
+      <!-- Center: Detail Popover Triggers (Icon-first, tap to expand) -->
+      <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <!-- Pen Details Popover Button (Color, Size, Zoom-scale ink) -->
+        <button id="btn-pen-details" title="Chi tiết nét & màu mực" class="flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium transition-colors">
+          <span id="indicator-color" class="w-4 h-4 rounded-full border border-slate-300 shrink-0" style="background-color: #1e293b;"></span>
+          <span id="indicator-size" class="hidden sm:inline font-semibold text-slate-700">3px</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 hidden sm:inline"></i>
+        </button>
+
+        <!-- Paper Type Popover Button -->
+        <button id="btn-paper-menu" title="Chọn loại giấy" class="flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors">
+          <i data-lucide="file-text" class="w-4 h-4 text-slate-600"></i>
+          <span id="indicator-paper" class="hidden md:inline">Kẻ ngang</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 hidden sm:inline"></i>
+        </button>
+
+        <!-- AI Beautify Button (Opens AI Preview Modal) -->
+        <button id="btn-ai-beautify" title="Làm đẹp bằng AI" class="flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 shadow-sm text-xs font-semibold transition-all">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Làm đẹp AI</span>
+        </button>
+      </div>
+
+      <!-- Right: Undo, Redo & More Actions -->
+      <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+        <button id="btn-undo" title="Hoàn tác (Ctrl+Z)" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none">
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-redo" title="Làm lại (Ctrl+Y)" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none">
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-more-menu" title="Tuỳ chọn trang" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+          <i data-lucide="more-vertical" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Popover: Pen Details (Colors, Stroke Size, Zoom-Proportional Ink) -->
+  <div id="popover-pen" class="hidden fixed top-14 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-auto z-40 w-[92vw] max-w-xs bg-white rounded-2xl shadow-xl border border-slate-200 p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold text-slate-800 uppercase tracking-wider">Màu mực & Cỡ nét</span>
+      <button data-close-popovers class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Colors -->
+    <div id="color-palette" class="flex items-center justify-between gap-2 mb-4">
+      <button data-color="#1e293b" class="color-dot active w-7 h-7 rounded-full bg-[#1e293b]" title="Đen mực"></button>
+      <button data-color="#1d4ed8" class="color-dot w-7 h-7 rounded-full bg-[#1d4ed8]" title="Xanh dương"></button>
+      <button data-color="#dc2626" class="color-dot w-7 h-7 rounded-full bg-[#dc2626]" title="Đỏ"></button>
+      <button data-color="#15803d" class="color-dot w-7 h-7 rounded-full bg-[#15803d]" title="Xanh lá"></button>
+      <button data-color="#7c3aed" class="color-dot w-7 h-7 rounded-full bg-[#7c3aed]" title="Tím"></button>
+      <button data-color="#ea580c" class="color-dot w-7 h-7 rounded-full bg-[#ea580c]" title="Cam"></button>
+      <label class="relative w-7 h-7 rounded-full overflow-hidden border border-slate-300 cursor-pointer shrink-0" title="Chọn màu tuỳ chỉnh">
+        <input id="custom-color" type="color" value="#1e293b" class="absolute -inset-2 w-12 h-12 cursor-pointer opacity-0" />
+        <span class="block w-full h-full bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-500"></span>
+      </label>
+    </div>
+
+    <!-- Stroke Size -->
+    <div class="mb-4">
+      <div class="flex items-center justify-between text-xs mb-1.5">
+        <span class="font-medium text-slate-600">Độ dày nét</span>
+        <span id="stroke-size-val" class="font-semibold text-blue-600">3px</span>
+      </div>
+      <input id="stroke-size" type="range" min="1" max="24" value="3" class="w-full accent-blue-600 cursor-pointer" />
+    </div>
+
+    <!-- Zoom-Proportional Ink Toggle -->
+    <button id="btn-zoom-scale-ink" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors">
+      <span class="flex items-center gap-2">
+        <i data-lucide="scaling" class="w-4 h-4"></i>
+        <span>Nét tỉ lệ theo zoom</span>
+      </span>
+      <span id="zoom-scale-label" class="font-bold">Bật</span>
+    </button>
+    <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+      Khi bật, zoom to vào trang sẽ viết nét mảnh hơn để ghi chú chi tiết sắc nét.
+    </p>
+  </div>
+
+  <!-- Popover: Paper Types -->
+  <div id="popover-paper" class="hidden fixed top-14 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 z-40 w-[90vw] max-w-xs bg-white rounded-2xl shadow-xl border border-slate-200 p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold text-slate-800 uppercase tracking-wider">Chọn loại giấy</span>
+      <button data-close-popovers class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="paper-grid" class="grid grid-cols-2 gap-2">
+      <button data-paper="lined" data-label="Kẻ ngang" class="paper-option active flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-left hover:bg-slate-50">
+        <i data-lucide="align-justify" class="w-4 h-4 shrink-0"></i>
+        <span>Kẻ ngang</span>
+      </button>
+      <button data-paper="grid" data-label="Ô ly chuẩn" class="paper-option flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-left hover:bg-slate-50">
+        <i data-lucide="grid-3x3" class="w-4 h-4 shrink-0"></i>
+        <span>Ô ly chuẩn</span>
+      </button>
+      <button data-paper="dotted" data-label="Chấm bi" class="paper-option flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-left hover:bg-slate-50">
+        <i data-lucide="grip" class="w-4 h-4 shrink-0"></i>
+        <span>Chấm bi</span>
+      </button>
+      <button data-paper="cornell" data-label="Cornell" class="paper-option flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-left hover:bg-slate-50">
+        <i data-lucide="layout-panel-left" class="w-4 h-4 shrink-0"></i>
+        <span>Cornell</span>
+      </button>
+      <button data-paper="kraft" data-label="Cổ điển" class="paper-option flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-left hover:bg-slate-50">
+        <i data-lucide="scroll-text" class="w-4 h-4 shrink-0"></i>
+        <span>Cổ điển</span>
+      </button>
+      <button data-paper="blank" data-label="Trắng trơn" class="paper-option flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-left hover:bg-slate-50">
+        <i data-lucide="square" class="w-4 h-4 shrink-0"></i>
+        <span>Trắng trơn</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Popover: More Actions (Clear, Export) -->
+  <div id="popover-more" class="hidden fixed top-14 right-2 sm:right-4 z-40 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5">
+    <button id="btn-export" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 text-left">
+      <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+      <span>Lưu ảnh PNG</span>
+    </button>
+    <button id="btn-clear" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 text-left">
+      <i data-lucide="trash-2" class="w-4 h-4"></i>
+      <span>Xoá toàn bộ trang</span>
+    </button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main id="canvas-container" class="flex-1 relative">
+    <canvas id="paper-canvas"></canvas>
+
+    <!-- PC-Only Floating Zoom & Center Controls -->
+    <div class="hidden md:flex absolute bottom-4 right-4 z-10 items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-1 shadow-lg">
+      <button id="btn-zoom-out" title="Thu nhỏ" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+        <i data-lucide="zoom-out" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-zoom-reset" title="Đặt lại 100%" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 min-w-[54px] text-center">
+        100%
+      </button>
+      <button id="btn-zoom-in" title="Phóng to" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+        <i data-lucide="zoom-in" class="w-4 h-4"></i>
+      </button>
+      <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+      <button id="btn-fit-page" title="Lấy trung tâm trang giấy" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+        <i data-lucide="crosshair" class="w-4 h-4 text-blue-600"></i>
+        <span>Lấy trung tâm</span>
+      </button>
+    </div>
+
+    <!-- PC-Only Bottom-Left Hint Pill -->
+    <div class="hidden md:flex absolute bottom-4 left-4 z-10 items-center gap-2 bg-white/90 backdrop-blur-sm border border-slate-200/80 rounded-full px-3 py-1.5 text-[11px] text-slate-500 shadow-sm pointer-events-none">
+      <i data-lucide="mouse" class="w-3.5 h-3.5 text-blue-500"></i>
+      <span>Cuộn chuột để zoom • Giữ chuột phải kéo để di chuyển trang</span>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-40 bg-slate-900/90 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg pointer-events-none">
+    </div>
+  </main>
+
+  <!-- AI Beautify Coming Soon Modal -->
+  <div id="ai-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Làm đẹp chữ viết bằng AI</h3>
+          <p class="text-xs text-violet-600 font-medium mt-0.5">Tính năng đang được phát triển</p>
+        </div>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Chế độ AI sẽ hỗ trợ nhận diện chữ viết tay, căn chỉnh thẳng hàng và tự động làm đẹp nét bút thông minh. Tính năng này đang tạm chờ cập nhật trong phiên bản sắp tới.
+      </p>
+      <div class="flex justify-end mt-4">
+        <button id="ai-modal-close" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Confirmation Modal -->
+  <div id="clear-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Xoá toàn bộ trang giấy?</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Tất cả nét viết hiện tại sẽ bị xoá (bạn vẫn có thể Hoàn tác).</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Huỷ</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700">Xoá sạch</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      if (window.lucide) window.lucide.createIcons();
+
+      const STORAGE_KEY = 'smart_paper_notes_v2';
+      const MM = 6; // 1mm = 6px (Chuẩn A4: 210mm x 297mm)
+      const PAPER_W = 210 * MM;
+      const PAPER_H = 297 * MM;
+
+      const container = document.getElementById('canvas-container');
+      const canvas = document.getElementById('paper-canvas');
+      const ctx = canvas.getContext('2d');
+      const hlCanvas = document.createElement('canvas');
+      const hlCtx = hlCanvas.getContext('2d');
+
+      const toolBtns = document.querySelectorAll('[data-tool]');
+      const btnPenDetails = document.getElementById('btn-pen-details');
+      const btnPaperMenu = document.getElementById('btn-paper-menu');
+      const btnMoreMenu = document.getElementById('btn-more-menu');
+      const btnAiBeautify = document.getElementById('btn-ai-beautify');
+
+      const popoverPen = document.getElementById('popover-pen');
+      const popoverPaper = document.getElementById('popover-paper');
+      const popoverMore = document.getElementById('popover-more');
+
+      const indicatorColor = document.getElementById('indicator-color');
+      const indicatorSize = document.getElementById('indicator-size');
+      const indicatorPaper = document.getElementById('indicator-paper');
+
+      const colorDots = document.querySelectorAll('.color-dot');
+      const customColorInput = document.getElementById('custom-color');
+      const strokeSizeInput = document.getElementById('stroke-size');
+      const strokeSizeVal = document.getElementById('stroke-size-val');
+      const btnZoomScaleInk = document.getElementById('btn-zoom-scale-ink');
+      const zoomScaleLabel = document.getElementById('zoom-scale-label');
+      const paperOptions = document.querySelectorAll('.paper-option');
+
+      const btnUndo = document.getElementById('btn-undo');
+      const btnRedo = document.getElementById('btn-redo');
+      const btnClear = document.getElementById('btn-clear');
+      const btnExport = document.getElementById('btn-export');
+      const btnZoomOut = document.getElementById('btn-zoom-out');
+      const btnZoomIn = document.getElementById('btn-zoom-in');
+      const btnZoomReset = document.getElementById('btn-zoom-reset');
+      const btnFitPage = document.getElementById('btn-fit-page');
+
+      const aiModal = document.getElementById('ai-modal');
+      const aiModalClose = document.getElementById('ai-modal-close');
+      const clearModal = document.getElementById('clear-modal');
+      const modalCancel = document.getElementById('modal-cancel');
+      const modalConfirm = document.getElementById('modal-confirm');
+      const toastEl = document.getElementById('toast');
+
+      const state = {
+        tool: 'pen', // 'pen' | 'fountain' | 'highlighter' | 'eraser'
+        paperType: 'lined',
+        color: '#1e293b',
+        baseSize: 3,
+        scaleWithZoom: true,
+        strokes: [],
+        undoStack: [],
+        redoStack: [],
+        camera: { x: 0, y: 0, zoom: 1 }
+      };
+
+      let activePointers = new Map();
+      let isDrawing = false;
+      let isPanning = false;
+      let isSpacePressed = false;
+      let currentStroke = null;
+      let panStart = { x: 0, y: 0, camX: 0, camY: 0 };
+      let pinchStart = null;
+      let dpr = window.devicePixelRatio || 1;
+      let toastTimer = null;
+      let dirtyEraserSnapshot = false;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        toastEl.classList.remove('toast-anim');
+        void toastEl.offsetWidth;
+        toastEl.classList.add('toast-anim');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2200);
+      }
+
+      // Popovers management
+      function closeAllPopovers() {
+        popoverPen.classList.add('hidden');
+        popoverPaper.classList.add('hidden');
+        popoverMore.classList.add('hidden');
+      }
+
+      function togglePopover(pop, anchorBtn) {
+        const wasHidden = pop.classList.contains('hidden');
+        closeAllPopovers();
+        if (wasHidden) {
+          pop.classList.remove('hidden');
+          // Position horizontally near anchor on larger screens
+          if (window.innerWidth >= 640 && anchorBtn && pop !== popoverMore) {
+            const rect = anchorBtn.getBoundingClientRect();
+            const popWidth = pop.offsetWidth || 280;
+            const left = Math.min(window.innerWidth - popWidth - 12, Math.max(12, rect.left + rect.width / 2 - popWidth / 2));
+            pop.style.left = left + 'px';
+            pop.style.transform = 'none';
+          } else if (pop !== popoverMore) {
+            pop.style.left = '';
+            pop.style.transform = '';
+          }
+        }
+      }
+
+      document.querySelectorAll('[data-close-popovers]').forEach(btn => {
+        btn.addEventListener('click', closeAllPopovers);
+      });
+
+      btnPenDetails.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePopover(popoverPen, btnPenDetails);
+      });
+
+      btnPaperMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePopover(popoverPaper, btnPaperMenu);
+      });
+
+      btnMoreMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePopover(popoverMore, btnMoreMenu);
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (!e.target.closest('#popover-pen, #popover-paper, #popover-more, #btn-pen-details, #btn-paper-menu, #btn-more-menu')) {
+          closeAllPopovers();
+        }
+      });
+
+      // Persistence
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            paperType: state.paperType,
+            strokes: state.strokes,
+            scaleWithZoom: state.scaleWithZoom
+          }));
+        } catch (e) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed.paperType) state.paperType = parsed.paperType;
+          if (Array.isArray(parsed.strokes)) state.strokes = parsed.strokes;
+          if (typeof parsed.scaleWithZoom === 'boolean') state.scaleWithZoom = parsed.scaleWithZoom;
+        } catch (e) {}
+      }
+
+      // History
+      function pushHistory() {
+        state.undoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+        if (state.undoStack.length > 60) state.undoStack.shift();
+        state.redoStack = [];
+        updateHistoryButtons();
+      }
+
+      function undo() {
+        if (state.undoStack.length === 0) return;
+        state.redoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+        state.strokes = state.undoStack.pop();
+        updateHistoryButtons();
+        saveState();
+        render();
+      }
+
+      function redo() {
+        if (state.redoStack.length === 0) return;
+        state.undoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+        state.strokes = state.redoStack.pop();
+        updateHistoryButtons();
+        saveState();
+        render();
+      }
+
+      function updateHistoryButtons() {
+        btnUndo.disabled = state.undoStack.length === 0;
+        btnRedo.disabled = state.redoStack.length === 0;
+      }
+
+      // Camera & Coordinates
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - state.camera.x) / state.camera.zoom,
+          y: (sy - state.camera.y) / state.camera.zoom
+        };
+      }
+
+      function zoomAt(factor, centerX, centerY) {
+        const oldZoom = state.camera.zoom;
+        const newZoom = Math.min(5.0, Math.max(0.2, oldZoom * factor));
+        const actualFactor = newZoom / oldZoom;
+
+        state.camera.x = centerX - (centerX - state.camera.x) * actualFactor;
+        state.camera.y = centerY - (centerY - state.camera.y) * actualFactor;
+        state.camera.zoom = newZoom;
+        updateZoomUI();
+        render();
+      }
+
+      function fitPageToScreen() {
+        const rect = container.getBoundingClientRect();
+        const pad = window.innerWidth < 640 ? 16 : 32;
+        const scaleX = (rect.width - pad * 2) / PAPER_W;
+        const scaleY = (rect.height - pad * 2) / PAPER_H;
+        const zoom = Math.min(1.1, Math.max(0.22, Math.min(scaleX, scaleY)));
+        state.camera.zoom = zoom;
+        state.camera.x = (rect.width - PAPER_W * zoom) / 2;
+        state.camera.y = Math.max(16, (rect.height - PAPER_H * zoom) / 2);
+        updateZoomUI();
+        render();
+      }
+
+      function resetZoom100() {
+        const rect = container.getBoundingClientRect();
+        state.camera.zoom = 1;
+        state.camera.x = (rect.width - PAPER_W) / 2;
+        state.camera.y = 28;
+        updateZoomUI();
+        render();
+      }
+
+      function updateZoomUI() {
+        if (btnZoomReset) btnZoomReset.textContent = Math.round(state.camera.zoom * 100) + '%';
+        updateStrokeSizeDisplay();
+      }
+
+      function updateStrokeSizeDisplay() {
+        const unit = state.scaleWithZoom ? 'px' : 'pt';
+        strokeSizeVal.textContent = `${state.baseSize}${unit}`;
+        indicatorSize.textContent = `${state.baseSize}${unit}`;
+      }
+
+      function getEffectiveWorldWidth() {
+        const base = state.tool === 'highlighter' ? state.baseSize * 4.5 : state.baseSize;
+        if (state.scaleWithZoom) {
+          return Math.max(0.4, base / state.camera.zoom);
+        }
+        return base;
+      }
+
+      // Paper Drawing (Chuẩn A4 210x297mm)
+      function drawPaperBackground(targetCtx, paperType, w, h) {
+        targetCtx.fillStyle = paperType === 'kraft' ? '#f5ebd6' : '#ffffff';
+        targetCtx.fillRect(0, 0, w, h);
+
+        if (paperType === 'blank') return;
+
+        if (paperType === 'lined' || paperType === 'kraft') {
+          const lineSpacing = 7 * MM; // Chuẩn dòng kẻ ngang 7mm
+          const topMargin = 20 * MM;
+          const bottomMargin = 15 * MM;
+          const leftMargin = 25 * MM;
+
+          targetCtx.strokeStyle = paperType === 'kraft' ? 'rgba(139, 105, 65, 0.24)' : '#cbd5e1';
+          targetCtx.lineWidth = 1.2;
+          targetCtx.beginPath();
+          for (let y = topMargin; y <= h - bottomMargin; y += lineSpacing) {
+            targetCtx.moveTo(0, y);
+            targetCtx.lineTo(w, y);
+          }
+          targetCtx.stroke();
+
+          targetCtx.strokeStyle = paperType === 'kraft' ? 'rgba(180, 83, 9, 0.38)' : '#fca5a5';
+          targetCtx.lineWidth = 1.8;
+          targetCtx.beginPath();
+          targetCtx.moveTo(leftMargin, 0);
+          targetCtx.lineTo(leftMargin, h);
+          targetCtx.stroke();
+        } else if (paperType === 'grid') {
+          // Chuẩn vở 5 ô ly Việt Nam: 1 ô lớn 10mm chia thành 5 ô nhỏ 2mm
+          const minor = 2 * MM;
+          const major = 10 * MM;
+          const marginX = 15 * MM;
+          const marginY = 15 * MM;
+          const gridW = Math.floor((w - marginX * 2) / major) * major;
+          const gridH = Math.floor((h - marginY * 2) / major) * major;
+          const startX = (w - gridW) / 2;
+          const startY = (h - gridH) / 2;
+
+          // Nét phụ 2mm
+          targetCtx.strokeStyle = '#e2e8f0';
+          targetCtx.lineWidth = 0.8;
+          targetCtx.beginPath();
+          for (let x = startX; x <= startX + gridW + 0.1; x += minor) {
+            targetCtx.moveTo(x, startY);
+            targetCtx.lineTo(x, startY + gridH);
+          }
+          for (let y = startY; y <= startY + gridH + 0.1; y += minor) {
+            targetCtx.moveTo(startX, y);
+            targetCtx.lineTo(startX + gridW, y);
+          }
+          targetCtx.stroke();
+
+          // Nét chính 10mm (ô ly chuẩn)
+          targetCtx.strokeStyle = '#94a3b8';
+          targetCtx.lineWidth = 1.4;
+          targetCtx.beginPath();
+          for (let x = startX; x <= startX + gridW + 0.1; x += major) {
+            targetCtx.moveTo(x, startY);
+            targetCtx.lineTo(x, startY + gridH);
+          }
+          for (let y = startY; y <= startY + gridH + 0.1; y += major) {
+            targetCtx.moveTo(startX, y);
+            targetCtx.lineTo(startX + gridW, y);
+          }
+          targetCtx.stroke();
+        } else if (paperType === 'dotted') {
+          // Chuẩn chấm bi 5mm x 5mm
+          const step = 5 * MM;
+          const margin = 15 * MM;
+          targetCtx.fillStyle = '#94a3b8';
+          for (let x = margin; x <= w - margin; x += step) {
+            for (let y = margin; y <= h - margin; y += step) {
+              targetCtx.beginPath();
+              targetCtx.arc(x, y, 1.5, 0, Math.PI * 2);
+              targetCtx.fill();
+            }
+          }
+        } else if (paperType === 'cornell') {
+          const headerY = 25 * MM;
+          const footerY = h - 45 * MM;
+          const cueX = 60 * MM;
+          const lineSpacing = 7 * MM;
+
+          targetCtx.strokeStyle = '#e2e8f0';
+          targetCtx.lineWidth = 1.2;
+          targetCtx.beginPath();
+          for (let y = headerY + lineSpacing; y < footerY; y += lineSpacing) {
+            targetCtx.moveTo(cueX, y);
+            targetCtx.lineTo(w, y);
+          }
+          targetCtx.stroke();
+
+          targetCtx.strokeStyle = '#94a3b8';
+          targetCtx.lineWidth = 2.2;
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, headerY);
+          targetCtx.lineTo(w, headerY);
+          targetCtx.moveTo(0, footerY);
+          targetCtx.lineTo(w, footerY);
+          targetCtx.moveTo(cueX, headerY);
+          targetCtx.lineTo(cueX, footerY);
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = '#94a3b8';
+          targetCtx.font = '600 18px Inter, sans-serif';
+          targetCtx.fillText('CHỦ ĐỀ / NGÀY:', 10 * MM, 11 * MM);
+          targetCtx.fillText('TỪ KHOÁ', 10 * MM, headerY + 6 * MM);
+          targetCtx.fillText('GHI CHÚ CHÍNH', cueX + 6 * MM, headerY + 6 * MM);
+          targetCtx.fillText('TÓM TẮT', 10 * MM, footerY + 7 * MM);
+        }
+      }
+
+      function dist(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      function pointToSegmentDist(p, v, w) {
+        const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+        if (l2 === 0) return dist(p, v);
+        let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return dist(p, { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) });
+      }
+
+      function drawStroke(targetCtx, stroke) {
+        const pts = stroke.points;
+        if (!pts || pts.length === 0) return;
+
+        targetCtx.save();
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+        targetCtx.strokeStyle = stroke.color;
+        targetCtx.fillStyle = stroke.color;
+
+        // Bút dạ vẽ ở alpha 1.0 trên lớp riêng rồi gộp để không bao giờ đè đậm màu lên nhau
+
+        if (pts.length === 1) {
+          targetCtx.beginPath();
+          targetCtx.arc(pts[0].x, pts[0].y, (stroke.width * (pts[0].w ?? 1)) / 2, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.restore();
+          return;
+        }
+
+        if (stroke.type === 'fountain') {
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[i];
+            const p1 = pts[i + 1];
+            const w0 = stroke.width * (p0.w ?? 1);
+            const w1 = stroke.width * (p1.w ?? 1);
+            targetCtx.lineWidth = Math.max(0.4, (w0 + w1) / 2);
+            targetCtx.beginPath();
+            targetCtx.moveTo(p0.x, p0.y);
+            targetCtx.lineTo(p1.x, p1.y);
+            targetCtx.stroke();
+          }
+          targetCtx.restore();
+          return;
+        }
+
+        targetCtx.lineWidth = stroke.width;
+        targetCtx.beginPath();
+        targetCtx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const midX = (pts[i].x + pts[i + 1].x) / 2;
+          const midY = (pts[i].y + pts[i + 1].y) / 2;
+          targetCtx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+        }
+        const last = pts[pts.length - 1];
+        targetCtx.lineTo(last.x, last.y);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      function render() {
+        const rect = container.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(state.camera.x, state.camera.y);
+        ctx.scale(state.camera.zoom, state.camera.zoom);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        ctx.shadowBlur = 28;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, PAPER_W, PAPER_H);
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.rect(0, 0, PAPER_W, PAPER_H);
+        ctx.clip();
+
+        drawPaperBackground(ctx, state.paperType, PAPER_W, PAPER_H);
+
+        // Lớp bút dạ riêng (không đè màu lên nhau)
+        const hasHighlighter = state.strokes.some(st => st.type === 'highlighter') || (currentStroke && currentStroke.type === 'highlighter');
+        if (hasHighlighter) {
+          hlCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          hlCtx.clearRect(0, 0, w, h);
+          hlCtx.save();
+          hlCtx.translate(state.camera.x, state.camera.y);
+          hlCtx.scale(state.camera.zoom, state.camera.zoom);
+          for (const stroke of state.strokes) {
+            if (stroke.type === 'highlighter') drawStroke(hlCtx, stroke);
+          }
+          if (currentStroke && currentStroke.type === 'highlighter') {
+            drawStroke(hlCtx, currentStroke);
+          }
+          hlCtx.restore();
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 0.36;
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.drawImage(hlCanvas, 0, 0);
+          ctx.restore();
+        }
+
+        // Lớp nét bút bi / bút máy đè lên trên sắc nét
+        for (const stroke of state.strokes) {
+          if (stroke.type !== 'highlighter') drawStroke(ctx, stroke);
+        }
+        if (currentStroke && currentStroke.type !== 'highlighter') {
+          drawStroke(ctx, currentStroke);
+        }
+
+        ctx.restore();
+      }
+
+      function resizeCanvas() {
+        dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        hlCanvas.width = canvas.width;
+        hlCanvas.height = canvas.height;
+        render();
+      }
+
+      function findStrokeAt(worldPt, tolerance) {
+        for (let i = state.strokes.length - 1; i >= 0; i--) {
+          const s = state.strokes[i];
+          const hitRadius = Math.max(tolerance, s.width * 0.75);
+          const pts = s.points;
+          if (pts.length === 1) {
+            if (dist(worldPt, pts[0]) <= hitRadius) return i;
+          } else {
+            for (let j = 0; j < pts.length - 1; j++) {
+              if (pointToSegmentDist(worldPt, pts[j], pts[j + 1]) <= hitRadius) {
+                return i;
+              }
+            }
+          }
+        }
+        return -1;
+      }
+
+      function getCanvasPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      // Prevent browser context menu on right-click drag pan
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+        activePointers.set(e.pointerId, pt);
+
+        // Two-finger pinch zoom & drag pan on mobile
+        if (activePointers.size === 2) {
+          isDrawing = false;
+          currentStroke = null;
+          const pts = Array.from(activePointers.values());
+          pinchStart = {
+            dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
+            midX: (pts[0].x + pts[1].x) / 2,
+            midY: (pts[0].y + pts[1].y) / 2,
+            camX: state.camera.x,
+            camY: state.camera.y,
+            zoom: state.camera.zoom
+          };
+          render();
+          return;
+        }
+
+        if (activePointers.size > 2) return;
+
+        // PC Pan: Right-click drag (button === 2), Middle-click drag (button === 1), or Spacebar
+        if (e.button === 2 || e.button === 1 || isSpacePressed || state.tool === 'pan') {
+          isPanning = true;
+          panStart = { x: pt.x, y: pt.y, camX: state.camera.x, camY: state.camera.y };
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        const worldPt = screenToWorld(pt.x, pt.y);
+
+        if (state.tool === 'eraser' || state.tool === 'pan') {
+          isDrawing = true;
+          dirtyEraserSnapshot = false;
+          const idx = findStrokeAt(worldPt, 14 / state.camera.zoom);
+          if (idx !== -1) {
+            pushHistory();
+            dirtyEraserSnapshot = true;
+            state.strokes.splice(idx, 1);
+            render();
+          }
+          return;
+        }
+
+        isDrawing = true;
+        const initialW = state.tool === 'fountain' ? 0.75 : 1;
+        currentStroke = {
+          type: state.tool,
+          color: state.color,
+          width: getEffectiveWorldWidth(),
+          points: [{ x: worldPt.x, y: worldPt.y, w: initialW, t: performance.now() }]
+        };
+        render();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+        activePointers.set(e.pointerId, pt);
+
+        // Mobile 2-finger pinch-zoom + pan
+        if (activePointers.size === 2 && pinchStart) {
+          const pts = Array.from(activePointers.values());
+          const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const curMidX = (pts[0].x + pts[1].x) / 2;
+          const curMidY = (pts[0].y + pts[1].y) / 2;
+
+          const scaleFactor = pinchStart.dist > 10 ? curDist / pinchStart.dist : 1;
+          const newZoom = Math.min(5.0, Math.max(0.2, pinchStart.zoom * scaleFactor));
+          const actualFactor = newZoom / pinchStart.zoom;
+
+          state.camera.zoom = newZoom;
+          state.camera.x = curMidX - (pinchStart.midX - pinchStart.camX) * actualFactor;
+          state.camera.y = curMidY - (pinchStart.midY - pinchStart.camY) * actualFactor;
+
+          updateZoomUI();
+          render();
+          return;
+        }
+
+        if (isPanning) {
+          state.camera.x = panStart.camX + (pt.x - panStart.x);
+          state.camera.y = panStart.camY + (pt.y - panStart.y);
+          render();
+          return;
+        }
+
+        if (!isDrawing) return;
+
+        const worldPt = screenToWorld(pt.x, pt.y);
+
+        if (state.tool === 'eraser' || state.tool === 'pan') {
+          const idx = findStrokeAt(worldPt, 14 / state.camera.zoom);
+          if (idx !== -1) {
+            if (!dirtyEraserSnapshot) {
+              pushHistory();
+              dirtyEraserSnapshot = true;
+            }
+            state.strokes.splice(idx, 1);
+            render();
+          }
+          return;
+        }
+
+        if (currentStroke) {
+          const pts = currentStroke.points;
+          const prev = pts[pts.length - 1];
+          const d = dist(prev, worldPt);
+          if (d < 1.2 / state.camera.zoom) return;
+
+          let w = 1;
+          if (state.tool === 'fountain') {
+            const dt = Math.max(1, performance.now() - (prev.t || performance.now()));
+            const velocity = d / dt;
+            const targetW = Math.max(0.42, Math.min(1.55, 1.45 - velocity * 0.45));
+            w = prev.w * 0.65 + targetW * 0.35;
+          }
+
+          pts.push({ x: worldPt.x, y: worldPt.y, w, t: performance.now() });
+          render();
+        }
+      });
+
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) pinchStart = null;
+
+        if (isPanning) {
+          isPanning = false;
+          updateCursor();
+        }
+
+        if (isDrawing) {
+          isDrawing = false;
+          if (state.tool === 'eraser' || state.tool === 'pan') {
+            if (dirtyEraserSnapshot) saveState();
+            dirtyEraserSnapshot = false;
+            return;
+          }
+          if (currentStroke && currentStroke.points.length > 0) {
+            pushHistory();
+            state.strokes.push(currentStroke);
+            currentStroke = null;
+            saveState();
+            render();
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      // PC Wheel Zoom
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+        zoomAt(factor, pt.x, pt.y);
+      }, { passive: false });
+
+      function updateCursor() {
+        if (isSpacePressed || state.tool === 'pan') {
+          canvas.style.cursor = 'grab';
+        } else if (state.tool === 'eraser' || state.tool === 'pan') {
+          canvas.style.cursor = 'cell';
+        } else {
+          canvas.style.cursor = 'crosshair';
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !isSpacePressed) {
+          e.preventDefault();
+          isSpacePressed = true;
+          updateCursor();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redo();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          isSpacePressed = false;
+          updateCursor();
+        }
+      });
+
+      // Tool Selection
+      toolBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          toolBtns.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.tool = btn.dataset.tool;
+          updateCursor();
+        });
+      });
+
+      // Paper Selection
+      function syncPaperUI() {
+        paperOptions.forEach((opt) => {
+          const isActive = opt.dataset.paper === state.paperType;
+          opt.classList.toggle('active', isActive);
+          if (isActive) {
+            indicatorPaper.textContent = opt.dataset.label;
+          }
+        });
+      }
+
+      paperOptions.forEach((opt) => {
+        opt.addEventListener('click', () => {
+          state.paperType = opt.dataset.paper;
+          syncPaperUI();
+          saveState();
+          render();
+          closeAllPopovers();
+        });
+      });
+
+      // Color & Stroke Size
+      colorDots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+          colorDots.forEach((d) => d.classList.remove('active'));
+          dot.classList.add('active');
+          state.color = dot.dataset.color;
+          customColorInput.value = state.color;
+          indicatorColor.style.backgroundColor = state.color;
+          if (state.tool === 'eraser' || state.tool === 'pan') {
+            document.getElementById('tool-pen').click();
+          }
+        });
+      });
+
+      customColorInput.addEventListener('input', (e) => {
+        colorDots.forEach((d) => d.classList.remove('active'));
+        state.color = e.target.value;
+        indicatorColor.style.backgroundColor = state.color;
+        if (state.tool === 'eraser' || state.tool === 'pan') {
+          document.getElementById('tool-pen').click();
+        }
+      });
+
+      strokeSizeInput.addEventListener('input', (e) => {
+        state.baseSize = Number(e.target.value);
+        updateStrokeSizeDisplay();
+      });
+
+      function syncToggleUI() {
+        zoomScaleLabel.textContent = state.scaleWithZoom ? 'Bật' : 'Tắt';
+        btnZoomScaleInk.className = state.scaleWithZoom
+          ? 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors'
+          : 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition-colors';
+      }
+
+      btnZoomScaleInk.addEventListener('click', () => {
+        state.scaleWithZoom = !state.scaleWithZoom;
+        syncToggleUI();
+        updateStrokeSizeDisplay();
+        saveState();
+      });
+
+      // AI Beautify Modal
+      btnAiBeautify.addEventListener('click', () => {
+        closeAllPopovers();
+        aiModal.classList.remove('hidden');
+      });
+
+      aiModalClose.addEventListener('click', () => {
+        aiModal.classList.add('hidden');
+      });
+
+      // Undo / Redo / Clear / Export
+      btnUndo.addEventListener('click', undo);
+      btnRedo.addEventListener('click', redo);
+
+      btnClear.addEventListener('click', () => {
+        closeAllPopovers();
+        if (state.strokes.length === 0) {
+          showToast('Trang giấy đang trống');
+          return;
+        }
+        clearModal.classList.remove('hidden');
+      });
+
+      modalCancel.addEventListener('click', () => {
+        clearModal.classList.add('hidden');
+      });
+
+      modalConfirm.addEventListener('click', () => {
+        pushHistory();
+        state.strokes = [];
+        clearModal.classList.add('hidden');
+        saveState();
+        render();
+        showToast('Đã xoá sạch trang giấy');
+      });
+
+      btnExport.addEventListener('click', () => {
+        closeAllPopovers();
+        const expCanvas = document.createElement('canvas');
+        expCanvas.width = PAPER_W * 2;
+        expCanvas.height = PAPER_H * 2;
+        const expCtx = expCanvas.getContext('2d');
+        expCtx.scale(2, 2);
+        drawPaperBackground(expCtx, state.paperType, PAPER_W, PAPER_H);
+        const hlExp = document.createElement('canvas');
+        hlExp.width = expCanvas.width;
+        hlExp.height = expCanvas.height;
+        const hlExpCtx = hlExp.getContext('2d');
+        hlExpCtx.scale(2, 2);
+        for (const s of state.strokes) {
+          if (s.type === 'highlighter') drawStroke(hlExpCtx, s);
+        }
+        expCtx.save();
+        expCtx.setTransform(1, 0, 0, 1, 0, 0);
+        expCtx.globalAlpha = 0.36;
+        expCtx.globalCompositeOperation = 'multiply';
+        expCtx.drawImage(hlExp, 0, 0);
+        expCtx.restore();
+
+        for (const s of state.strokes) {
+          if (s.type !== 'highlighter') drawStroke(expCtx, s);
+        }
+        const link = document.createElement('a');
+        link.download = `giay-viet-${state.paperType}.png`;
+        link.href = expCanvas.toDataURL('image/png');
+        link.click();
+        showToast('Đã xuất ảnh PNG chất lượng cao');
+      });
+
+      // PC Zoom Controls
+      if (btnZoomIn) {
+        btnZoomIn.addEventListener('click', () => {
+          const rect = container.getBoundingClientRect();
+          zoomAt(1.25, rect.width / 2, rect.height / 2);
+        });
+      }
+      if (btnZoomOut) {
+        btnZoomOut.addEventListener('click', () => {
+          const rect = container.getBoundingClientRect();
+          zoomAt(0.8, rect.width / 2, rect.height / 2);
+        });
+      }
+      if (btnZoomReset) btnZoomReset.addEventListener('click', resetZoom100);
+      if (btnFitPage) btnFitPage.addEventListener('click', fitPageToScreen);
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Init
+      loadState();
+      syncPaperUI();
+      syncToggleUI();
+      updateHistoryButtons();
+      updateCursor();
+      resizeCanvas();
+      fitPageToScreen();
+    })();
+  </script>
+</body>
+</html>
