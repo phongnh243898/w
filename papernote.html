@@ -1444,52 +1444,6 @@
         ctx.restore();
       }
 
-
-        const layout = computeAiTextLayout(ctx, item);
-        ctx.font = layout.fontString;
-        ctx.fillStyle = item.color || '#18181b';
-        ctx.textBaseline = 'alphabetic';
-
-        const align = item.align || 'left';
-        ctx.textAlign = align;
-        let anchorX = item.x;
-        if (align === 'center') anchorX = item.x + (item.width || layout.measuredWidth) / 2;
-        else if (align === 'right') anchorX = item.x + (item.width || layout.measuredWidth);
-
-        const pageIdx = Math.max(0, Math.floor(item.y / (A4_HEIGHT + PAGE_GAP)));
-        const pageTop = getPageTopY(pageIdx);
-        let firstBaselineY = item.y + layout.fontSize;
-
-        if (state.paperType === 'ruled') {
-          // Đặt baseline ngồi gọn trên đường kẻ ngang (cách đường kẻ 4px để dấu nặng/chân chữ p,g,y không bị cắt)
-          const firstRuledLine = pageTop + 76;
-          const approxBottom = item.y + layout.fontSize + 4;
-          const lineStepIdx = Math.max(0, Math.round((approxBottom - firstRuledLine) / RULED_LINE_SPACING));
-          firstBaselineY = firstRuledLine + lineStepIdx * RULED_LINE_SPACING - 4;
-        } else if (state.paperType === 'grid' || state.paperType === 'dotted') {
-          // Căn khớp lưới 24px của giấy ô li / chấm bi
-          const step = 24;
-          const firstGridLine = pageTop + step;
-          const approxBottom = item.y + layout.fontSize + 3;
-          const gridStepIdx = Math.max(0, Math.round((approxBottom - firstGridLine) / step));
-          firstBaselineY = firstGridLine + gridStepIdx * step - 3;
-        }
-
-        for (let i = 0; i < layout.lines.length; i++) {
-          ctx.fillText(layout.lines[i], anchorX, firstBaselineY + i * layout.lineHeight);
-        }
-
-        const boxHeight = Math.max(layout.lineHeight, (layout.lines.length - 1) * layout.lineHeight + layout.fontSize + 8);
-        item.computedBox = {
-          x: item.x,
-          y: firstBaselineY - layout.fontSize,
-          width: Math.max(item.width || 100, layout.measuredWidth),
-          height: boxHeight
-        };
-        item.height = boxHeight;
-        ctx.restore();
-      }
-
       function renderInkLayer() {
         inkCtx.save();
         inkCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
