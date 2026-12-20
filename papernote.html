@@ -6,6 +6,7 @@
   <title>Sổ Tay Vẽ & Ghi Chú Thông Minh AI</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Patrick+Hand&family=Playpen+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -698,7 +699,6 @@
       const A4_HEIGHT = 1123;
       const PAGE_GAP = 28;
       const RULED_LINE_SPACING = 32;
-      const STORAGE_KEY = 'smartpaper_a4_notebook_v2';
       const API_KEY_STORAGE = 'smartpaper_openai_api_key_v1';
 
       const state = {
@@ -1025,9 +1025,426 @@
         };
       }
 
+      // ============================================================
+      // BỘ RENDER CÔNG THỨC TOÁN TINY NOTES ĐỒNG BỘ FONT & DÒNG KẺ
+      // ============================================================
+      const LATEX_SYMBOL_MAP = {
+        '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\Delta': 'Δ',
+        '\\epsilon': 'ε', '\\varepsilon': 'ε', '\\zeta': 'ζ', '\\eta': 'η',
+        '\\theta': 'θ', '\\Theta': 'Θ', '\\lambda': 'λ', '\\Lambda': 'Λ',
+        '\\mu': 'μ', '\\pi': 'π', '\\Pi': 'Π', '\\rho': 'ρ', '\\sigma': 'σ', '\\Sigma': 'Σ',
+        '\\tau': 'τ', '\\phi': 'φ', '\\varphi': 'φ', '\\Phi': 'Φ', '\\psi': 'ψ', '\\omega': 'ω', '\\Omega': 'Ω',
+        '\\infty': '∞', '\\partial': '∂', '\\nabla': '∇', '\\pm': '±', '\\mp': '∓',
+        '\\times': '×', '\\cdot': '·', '\\div': '÷', '\\neq': '≠', '\\ne': '≠',
+        '\\approx': '≈', '\\equiv': '≡', '\\le': '≤', '\\leq': '≤', '\\ge': '≥', '\\geq': '≥',
+        '\\rightarrow': '→', '\\to': '→', '\\Rightarrow': '⇒', '\\leftarrow': '←', '\\leftrightarrow': '↔',
+        '\\in': '∈', '\\notin': '∉', '\\subset': '⊂', '\\cup': '∪', '\\cap': '∩',
+        '\\forall': '∀', '\\exists': '∃', '\\degree': '°', '\\circ': '°',
+        '\\sin': 'sin', '\\cos': 'cos', '\\tan': 'tan', '\\cot': 'cot',
+        '\\ln': 'ln', '\\log': 'log', '\\exp': 'exp', '\\lim': 'lim', '\\max': 'max', '\\min': 'min'
+      };
+
+      function normalizeMathExpression(raw) {
+        let s = String(raw || '').trim();
+        if (!s) return '';
+        if (s.startsWith('$$') && s.endsWith('$$') && s.length > 4) s = s.slice(2, -2).trim();
+        else if (s.startsWith('\\[') && s.endsWith('\\]') && s.length > 4) s = s.slice(2, -2).trim();
+        else if (s.startsWith('\\(') && s.endsWith('\\)') && s.length > 4) s = s.slice(2, -2).trim();
+        else if (s.startsWith('$') && s.endsWith('$') && s.length > 2) s = s.slice(1, -1).trim();
+        s = s.replace(/\\left\s*/g, '').replace(/\\right\s*/g, '');
+        s = s.replace(/\\(?:mathrm|text|mathbf|mathit|operatorname)\{([^{}]*)\}/g, '$1');
+        s = s.replace(/\\[,;:!]/g, ' ');
+        for (const [cmd, ch] of Object.entries(LATEX_SYMBOL_MAP)) {
+          s = s.replace(new RegExp(cmd.replace('\\', '\\\\') + '(?![a-zA-Z])', 'g'), ch);
+        }
+        return s.trim();
+      }
+
+      function isMathFormulaItem(item) {
+        if (item.isMath || item.kind === 'math') return true;
+        const txt = String(item.text || '').trim();
+        if (!txt) return false;
+        if (/(\\frac|\\dfrac|\\tfrac|\\int|\\sum|\\prod|\\sqrt|\\alpha|\\beta|\\gamma|\\omega|\\Omega|\\theta|\\Delta|\\partial|\\nabla|\\left|\\right|\\cdot|\\times|\\le|\\ge|\\neq|\\approx|\\rightarrow|\\begin|\^|_|\$\$|\\\[|\\\()/i.test(txt)) {
+          return true;
+        }
+        if (/^[a-zA-Z0-9_\s()]+\s*=\s*[^\n]{1,60}$/.test(txt) && /[+\-*/^()0-9]/.test(txt)) {
+          return true;
+        }
+        return false;
+      }
+
+      // Parser đệ quy xây dựng cây biểu thức toán học từ LaTeX để vẽ bằng font Tiny Notes thẳng hàng tuyệt đối
+      function readBracedGroup(str, pos) {
+        while (pos < str.length && str[pos] === ' ') pos++;
+        if (pos >= str.length) return { content: '', next: pos };
+        if (str[pos] !== '{') {
+          if (str[pos] === '\\') {
+            const m = str.slice(pos).match(/^\\[a-zA-Z]+/);
+            if (m) return { content: m[0], next: pos + m[0].length };
+          }
+          return { content: str[pos], next: pos + 1 };
+        }
+        let depth = 0;
+        const start = pos + 1;
+        for (let i = pos; i < str.length; i++) {
+          if (str[i] === '{') depth++;
+          else if (str[i] === '}') {
+            depth--;
+            if (depth === 0) return { content: str.slice(start, i), next: i + 1 };
+          }
+        }
+        return { content: str.slice(start), next: str.length };
+      }
+
+      function parseMathNodes(expr) {
+        const nodes = [];
+        let i = 0;
+        let textBuf = '';
+        const flushText = () => {
+          if (textBuf) {
+            nodes.push({ kind: 'text', value: textBuf });
+            textBuf = '';
+          }
+        };
+
+        while (i < expr.length) {
+          if (expr.startsWith('\\frac', i) || expr.startsWith('\\dfrac', i) || expr.startsWith('\\tfrac', i)) {
+            flushText();
+            const cmdLen = expr.startsWith('\\frac', i) ? 5 : 6;
+            const num = readBracedGroup(expr, i + cmdLen);
+            const den = readBracedGroup(expr, num.next);
+            nodes.push({ kind: 'frac', num: parseMathNodes(num.content), den: parseMathNodes(den.content) });
+            i = den.next;
+          } else if (expr.startsWith('\\sqrt', i)) {
+            flushText();
+            let nextIdx = i + 5;
+            let rootIdxNodes = null;
+            if (expr[nextIdx] === '[') {
+              const closeBr = expr.indexOf(']', nextIdx);
+              if (closeBr !== -1) {
+                rootIdxNodes = parseMathNodes(expr.slice(nextIdx + 1, closeBr));
+                nextIdx = closeBr + 1;
+              }
+            }
+            const body = readBracedGroup(expr, nextIdx);
+            nodes.push({ kind: 'sqrt', index: rootIdxNodes, body: parseMathNodes(body.content) });
+            i = body.next;
+          } else if (expr.startsWith('\\int', i) || expr.startsWith('\\sum', i) || expr.startsWith('\\prod', i)) {
+            flushText();
+            const sym = expr.startsWith('\\int', i) ? '∫' : (expr.startsWith('\\sum', i) ? '∑' : '∏');
+            let nextIdx = i + 4;
+            let subNodes = null;
+            let supNodes = null;
+            for (let k = 0; k < 2; k++) {
+              while (nextIdx < expr.length && expr[nextIdx] === ' ') nextIdx++;
+              if (expr[nextIdx] === '_') {
+                const g = readBracedGroup(expr, nextIdx + 1);
+                subNodes = parseMathNodes(g.content);
+                nextIdx = g.next;
+              } else if (expr[nextIdx] === '^') {
+                const g = readBracedGroup(expr, nextIdx + 1);
+                supNodes = parseMathNodes(g.content);
+                nextIdx = g.next;
+              }
+            }
+            nodes.push({ kind: 'bigop', symbol: sym, sub: subNodes, sup: supNodes });
+            i = nextIdx;
+          } else if (expr[i] === '^' || expr[i] === '_') {
+            flushText();
+            const isSup = expr[i] === '^';
+            const g = readBracedGroup(expr, i + 1);
+            const last = nodes[nodes.length - 1];
+            if (last && last.kind === 'script') {
+              if (isSup) last.sup = parseMathNodes(g.content);
+              else last.sub = parseMathNodes(g.content);
+            } else {
+              nodes.push({
+                kind: 'script',
+                sup: isSup ? parseMathNodes(g.content) : null,
+                sub: !isSup ? parseMathNodes(g.content) : null
+              });
+            }
+            i = g.next;
+          } else if (expr[i] === '{' || expr[i] === '}') {
+            i++;
+          } else {
+            textBuf += expr[i];
+            i++;
+          }
+        }
+        flushText();
+        return nodes;
+      }
+
+      // Đo kích thước theo trục toán học (ascent trên baseline, descent dưới baseline)
+      function measureMathNodes(ctx, nodes, fontSize, fontWeight, fontStyle) {
+        const fontStr = `${fontStyle}${fontWeight} ${fontSize}px ${TINY_NOTES_FONT_STACK}`;
+        ctx.font = fontStr;
+        let width = 0;
+        let ascent = fontSize * 0.78;
+        let descent = fontSize * 0.24;
+
+        for (const node of nodes) {
+          if (node.kind === 'text') {
+            ctx.font = fontStr;
+            node.w = ctx.measureText(node.value).width;
+            node.ascent = fontSize * 0.78;
+            node.descent = fontSize * 0.24;
+            width += node.w;
+          } else if (node.kind === 'script') {
+            const subFont = Math.max(10, fontSize * 0.72);
+            let sw = 0;
+            if (node.sup) {
+              node.supM = measureMathNodes(ctx, node.sup, subFont, fontWeight, fontStyle);
+              sw = Math.max(sw, node.supM.width);
+              ascent = Math.max(ascent, fontSize * 0.42 + node.supM.ascent);
+            }
+            if (node.sub) {
+              node.subM = measureMathNodes(ctx, node.sub, subFont, fontWeight, fontStyle);
+              sw = Math.max(sw, node.subM.width);
+              descent = Math.max(descent, fontSize * 0.28 + node.subM.descent);
+            }
+            node.w = sw + 1.5;
+            width += node.w;
+          } else if (node.kind === 'frac') {
+            const fracFont = Math.max(11, fontSize * 0.84);
+            node.numM = measureMathNodes(ctx, node.num, fracFont, fontWeight, fontStyle);
+            node.denM = measureMathNodes(ctx, node.den, fracFont, fontWeight, fontStyle);
+            const innerW = Math.max(node.numM.width, node.denM.width) + 8;
+            const mathAxis = fontSize * 0.30; // tâm dấu gạch ngang phân số nằm ngang thân chữ
+            const gap = 2.5;
+            node.w = innerW + 4;
+            node.mathAxis = mathAxis;
+            node.gap = gap;
+            node.ascent = mathAxis + gap + node.numM.ascent + node.numM.descent;
+            node.descent = Math.max(fontSize * 0.24, (gap + node.denM.ascent + node.denM.descent) - mathAxis);
+            width += node.w;
+            ascent = Math.max(ascent, node.ascent);
+            descent = Math.max(descent, node.descent);
+          } else if (node.kind === 'sqrt') {
+            node.bodyM = measureMathNodes(ctx, node.body, fontSize, fontWeight, fontStyle);
+            const hookW = fontSize * 0.62;
+            let idxW = 0;
+            if (node.index) {
+              node.idxM = measureMathNodes(ctx, node.index, Math.max(9.5, fontSize * 0.65), fontWeight, fontStyle);
+              idxW = Math.max(0, node.idxM.width - hookW * 0.45);
+            }
+            node.hookW = hookW;
+            node.idxW = idxW;
+            node.w = idxW + hookW + node.bodyM.width + 4;
+            node.ascent = node.bodyM.ascent + 3.5;
+            node.descent = node.bodyM.descent + 1;
+            width += node.w;
+            ascent = Math.max(ascent, node.ascent);
+            descent = Math.max(descent, node.descent);
+          } else if (node.kind === 'bigop') {
+            const opFont = fontSize * 1.28;
+            ctx.font = `${fontStyle}${fontWeight} ${opFont}px ${TINY_NOTES_FONT_STACK}`;
+            node.symW = ctx.measureText(node.symbol).width;
+            const limFont = Math.max(9.5, fontSize * 0.68);
+            let limW = 0;
+            if (node.sup) {
+              node.supM = measureMathNodes(ctx, node.sup, limFont, fontWeight, fontStyle);
+              limW = Math.max(limW, node.supM.width);
+            }
+            if (node.sub) {
+              node.subM = measureMathNodes(ctx, node.sub, limFont, fontWeight, fontStyle);
+              limW = Math.max(limW, node.subM.width);
+            }
+            node.w = node.symW + limW + 3;
+            node.ascent = fontSize * 0.92;
+            node.descent = fontSize * 0.36;
+            width += node.w;
+            ascent = Math.max(ascent, node.ascent);
+            descent = Math.max(descent, node.descent);
+          }
+        }
+        return { width, ascent, descent };
+      }
+
+      function renderMathNodes(ctx, nodes, startX, baselineY, fontSize, fontWeight, fontStyle, color) {
+        const fontStr = `${fontStyle}${fontWeight} ${fontSize}px ${TINY_NOTES_FONT_STACK}`;
+        let cx = startX;
+        ctx.fillStyle = color;
+        ctx.strokeStyle = color;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
+        for (const node of nodes) {
+          if (node.kind === 'text') {
+            ctx.font = fontStr;
+            ctx.fillText(node.value, cx, baselineY);
+            cx += node.w;
+          } else if (node.kind === 'script') {
+            const subFont = Math.max(10, fontSize * 0.72);
+            if (node.sup) {
+              renderMathNodes(ctx, node.sup, cx, baselineY - fontSize * 0.42, subFont, fontWeight, fontStyle, color);
+            }
+            if (node.sub) {
+              renderMathNodes(ctx, node.sub, cx, baselineY + fontSize * 0.24, subFont, fontWeight, fontStyle, color);
+            }
+            cx += node.w;
+          } else if (node.kind === 'frac') {
+            const fracFont = Math.max(11, fontSize * 0.84);
+            const barY = baselineY - node.mathAxis;
+            const barLeft = cx + 2;
+            const barRight = cx + node.w - 2;
+            const barW = barRight - barLeft;
+
+            // Tử số nằm ngay trên gạch phân số
+            const numBaseline = barY - node.gap - node.numM.descent;
+            const numX = barLeft + (barW - node.numM.width) / 2;
+            renderMathNodes(ctx, node.num, numX, numBaseline, fracFont, fontWeight, fontStyle, color);
+
+            // Đường gạch phân số nét mảnh tự nhiên
+            ctx.lineWidth = Math.max(1.1, fontSize * 0.075);
+            ctx.beginPath();
+            ctx.moveTo(barLeft, barY);
+            ctx.lineTo(barRight, barY);
+            ctx.stroke();
+
+            // Mẫu số nằm ngay dưới gạch phân số
+            const denBaseline = barY + node.gap + node.denM.ascent;
+            const denX = barLeft + (barW - node.denM.width) / 2;
+            renderMathNodes(ctx, node.den, denX, denBaseline, fracFont, fontWeight, fontStyle, color);
+
+            cx += node.w;
+          } else if (node.kind === 'sqrt') {
+            const topY = baselineY - node.bodyM.ascent - 2.5;
+            const botY = baselineY + node.bodyM.descent;
+            const radStartX = cx + node.idxW;
+            const vertexX = radStartX + node.hookW * 0.45;
+            const topCornerX = radStartX + node.hookW;
+            const endX = cx + node.w - 1;
+
+            if (node.index) {
+              const idxFont = Math.max(9.5, fontSize * 0.65);
+              renderMathNodes(ctx, node.index, cx, topY + (botY - topY) * 0.42, idxFont, fontWeight, fontStyle, color);
+            }
+
+            ctx.lineWidth = Math.max(1.15, fontSize * 0.075);
+            ctx.beginPath();
+            ctx.moveTo(radStartX, topY + (botY - topY) * 0.55);
+            ctx.lineTo(vertexX, botY);
+            ctx.lineTo(topCornerX, topY);
+            ctx.lineTo(endX, topY);
+            ctx.stroke();
+
+            renderMathNodes(ctx, node.body, topCornerX + 2, baselineY, fontSize, fontWeight, fontStyle, color);
+            cx += node.w;
+          } else if (node.kind === 'bigop') {
+            const opFont = fontSize * 1.28;
+            ctx.font = `${fontStyle}${fontWeight} ${opFont}px ${TINY_NOTES_FONT_STACK}`;
+            ctx.fillText(node.symbol, cx, baselineY + fontSize * 0.1);
+            const limFont = Math.max(9.5, fontSize * 0.68);
+            if (node.sup) {
+              renderMathNodes(ctx, node.sup, cx + node.symW + 1, baselineY - fontSize * 0.52, limFont, fontWeight, fontStyle, color);
+            }
+            if (node.sub) {
+              renderMathNodes(ctx, node.sub, cx + node.symW + 1, baselineY + fontSize * 0.32, limFont, fontWeight, fontStyle, color);
+            }
+            cx += node.w;
+          }
+        }
+      }
+
+      function snapBaselineToPaperLine(rawY, fontSize) {
+        const pageIdx = Math.max(0, Math.floor(rawY / (A4_HEIGHT + PAGE_GAP)));
+        const pageTop = getPageTopY(pageIdx);
+        if (state.paperType === 'ruled') {
+          const firstRuledLine = pageTop + 76;
+          const approxBottom = rawY + fontSize + 4;
+          const lineStepIdx = Math.max(0, Math.round((approxBottom - firstRuledLine) / RULED_LINE_SPACING));
+          return firstRuledLine + lineStepIdx * RULED_LINE_SPACING - 4;
+        }
+        if (state.paperType === 'grid' || state.paperType === 'dotted') {
+          const step = 24;
+          const firstGridLine = pageTop + step;
+          const approxBottom = rawY + fontSize + 3;
+          const gridStepIdx = Math.max(0, Math.round((approxBottom - firstGridLine) / step));
+          return firstGridLine + gridStepIdx * step - 3;
+        }
+        return rawY + fontSize;
+      }
+
       function drawAiTextOnPaper(ctx, item) {
         if (!item.text) return;
         ctx.save();
+
+        const fontWeight = item.weight === 'bold' ? '600' : '400';
+        const fontStyle = item.italic ? 'italic ' : '';
+        const fontSize = Math.max(12.5, Math.min(20, item.fontSize || 15.5));
+        const color = item.color || '#18181b';
+
+        // Nếu là công thức toán/lý/mạch điện: vẽ trực tiếp bằng Tiny Notes Math Renderer căn chuẩn baseline trên dòng kẻ
+        if (isMathFormulaItem(item)) {
+          const rawExpr = item.latex || item.text;
+          const lineStrings = String(rawExpr).split(/\r?\n/).map(s => normalizeMathExpression(s)).filter(Boolean);
+          const lineStep = state.paperType === 'ruled' ? RULED_LINE_SPACING : 28;
+          const firstBaselineY = snapBaselineToPaperLine(item.y, fontSize);
+
+          let maxW = 60;
+          let topBound = firstBaselineY - fontSize;
+          let bottomBound = firstBaselineY + 6;
+
+          lineStrings.forEach((lineExpr, idx) => {
+            const nodes = parseMathNodes(lineExpr);
+            const metrics = measureMathNodes(ctx, nodes, fontSize, fontWeight, fontStyle);
+            const lineBaselineY = firstBaselineY + idx * lineStep;
+
+            const align = item.align || 'left';
+            let drawX = item.x;
+            if (align === 'center') drawX = item.x + Math.max(item.width || 0, metrics.width) / 2 - metrics.width / 2;
+            else if (align === 'right') drawX = item.x + Math.max(item.width || 0, metrics.width) - metrics.width;
+
+            renderMathNodes(ctx, nodes, drawX, lineBaselineY, fontSize, fontWeight, fontStyle, color);
+
+            maxW = Math.max(maxW, metrics.width);
+            if (idx === 0) topBound = lineBaselineY - metrics.ascent - 2;
+            bottomBound = Math.max(bottomBound, lineBaselineY + metrics.descent + 3);
+          });
+
+          const boxH = Math.max(24, bottomBound - topBound);
+          item.computedBox = {
+            x: item.x,
+            y: topBound,
+            width: Math.max(item.width || 80, maxW + 6),
+            height: boxH
+          };
+          item.height = boxH;
+          ctx.restore();
+          return;
+        }
+
+        const layout = computeAiTextLayout(ctx, item);
+        ctx.font = layout.fontString;
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'alphabetic';
+
+        const align = item.align || 'left';
+        ctx.textAlign = align;
+        let anchorX = item.x;
+        if (align === 'center') anchorX = item.x + (item.width || layout.measuredWidth) / 2;
+        else if (align === 'right') anchorX = item.x + (item.width || layout.measuredWidth);
+
+        const firstBaselineY = snapBaselineToPaperLine(item.y, layout.fontSize);
+
+        for (let i = 0; i < layout.lines.length; i++) {
+          ctx.fillText(layout.lines[i], anchorX, firstBaselineY + i * layout.lineHeight);
+        }
+
+        const boxHeight = Math.max(layout.lineHeight, (layout.lines.length - 1) * layout.lineHeight + layout.fontSize + 8);
+        item.computedBox = {
+          x: item.x,
+          y: firstBaselineY - layout.fontSize,
+          width: Math.max(item.width || 100, layout.measuredWidth),
+          height: boxHeight
+        };
+        item.height = boxHeight;
+        ctx.restore();
+      }
+
+
         const layout = computeAiTextLayout(ctx, item);
         ctx.font = layout.fontString;
         ctx.fillStyle = item.color || '#18181b';
@@ -1231,7 +1648,6 @@
           state.objectDragStartWorld = null;
           state.objectInitialGeom = null;
           uiCanvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
-          saveNotebookToStorage(true);
           renderUILayer();
           return;
         }
@@ -1307,7 +1723,6 @@
           state.redoStack = [];
           updateHistoryButtons();
           renderInkLayer();
-          saveNotebookToStorage(true);
         }
       }
 
@@ -1521,7 +1936,6 @@
           state.objectDragStartWorld = null;
           state.objectInitialGeom = null;
           uiCanvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
-          saveNotebookToStorage(true);
           renderUILayer();
           return;
         }
@@ -1553,7 +1967,6 @@
           state.redoStack = [];
           updateHistoryButtons();
           renderInkLayer();
-          saveNotebookToStorage(true);
         }
       }
 
@@ -1736,7 +2149,6 @@
         paperCardButtons.forEach(btn => btn.classList.toggle('is-active', btn.dataset.paper === type));
         renderPaperLayer();
         renderInkLayer();
-        saveNotebookToStorage(true);
       }
 
       paperCardButtons.forEach(btn => btn.addEventListener('click', () => {
@@ -1765,7 +2177,6 @@
         }
         updateHistoryButtons();
         renderInkLayer();
-        saveNotebookToStorage(true);
       }
 
       function redoLastItem() {
@@ -1779,7 +2190,6 @@
         state.items.push(item);
         updateHistoryButtons();
         renderInkLayer();
-        saveNotebookToStorage(true);
       }
 
       btnUndo.addEventListener('click', undoLastItem);
@@ -1797,43 +2207,9 @@
         state.pageCount += 1;
         updatePageCountBadge();
         renderAll();
-        saveNotebookToStorage(true);
         closeAllPopovers();
         showToast(`Đã thêm Trang ${state.pageCount} (Chuẩn A4)`);
       });
-
-      function saveNotebookToStorage(silent = false) {
-        try {
-          // Loại bỏ thuộc tính tạm thời như computedBox / replacedStrokes trùng lặp khi serialize
-          const cleanItems = state.items.map(it => {
-            if (it.type === 'ai-text') {
-              const { computedBox, replacedStrokes, ...rest } = it;
-              return rest;
-            }
-            return it;
-          });
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ paperType: state.paperType, pageCount: state.pageCount, items: cleanItems }));
-          if (!silent) showToast('Đã lưu sổ tay vào trình duyệt');
-        } catch {
-          if (!silent) showToast('Không thể lưu dữ liệu tự động');
-        }
-      }
-
-      function loadNotebookFromStorage() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const data = JSON.parse(raw);
-          if (data.paperType) {
-            const matchedBtn = document.querySelector(`.paper-card-btn[data-paper="${data.paperType}"]`);
-            setPaperType(data.paperType, matchedBtn ? matchedBtn.dataset.paperLabel : 'Kẻ ngang');
-          }
-          if (typeof data.pageCount === 'number' && data.pageCount >= 1) state.pageCount = data.pageCount;
-          if (Array.isArray(data.items)) state.items = data.items;
-          updatePageCountBadge();
-          updateHistoryButtons();
-        } catch {}
-      }
 
       // ============================================================
       // TẠO ẢNH TỪNG TRANG & LƯU / LOAD GÓI ZIP (VECTOR + ẢNH PNG)
@@ -1990,7 +2366,6 @@
           updatePageCountBadge();
           updateHistoryButtons();
           fitPageToWidth(true);
-          saveNotebookToStorage(true);
           showToast(`Đã khôi phục ${state.pageCount} trang & ${state.items.length} đối tượng vector từ ZIP`);
         } catch (err) {
           showToast('Không thể đọc file ZIP: ' + err.message, 3200);
@@ -2030,7 +2405,6 @@
         updatePageCountBadge();
         updateHistoryButtons();
         fitPageToWidth(true);
-        saveNotebookToStorage(true);
         confirmModal.classList.add('hidden');
         showToast('Đã xoá toàn bộ nội dung');
       });
@@ -2322,9 +2696,17 @@ ${userVectorSummary}`
                     italic: {
                       type: 'boolean',
                       description: 'Chữ nghiêng nếu nét viết nghiêng rõ rệt hoặc là ghi chú phụ.'
+                    },
+                    isMath: {
+                      type: 'boolean',
+                      description: 'True nếu vùng khoanh là công thức toán, vật lý, mạch điện, Laplace, phân số, tích phân hoặc phương trình.'
+                    },
+                    latex: {
+                      type: 'string',
+                      description: 'Biểu thức LaTeX chuẩn (không cần bọc $$) nếu isMath=true, ví dụ \\frac{1}{sC} hoặc V(s) = \\frac{I(s)}{Y(s)}; để chuỗi rỗng nếu không phải công thức.'
                     }
                   },
-                  required: ['text', 'fontSize', 'color', 'align', 'weight', 'italic'],
+                  required: ['text', 'fontSize', 'color', 'align', 'weight', 'italic', 'isMath', 'latex'],
                   additionalProperties: false
                 }
               }
@@ -2393,6 +2775,8 @@ ${userVectorSummary}`
           const textItem = {
             type: 'ai-text',
             text: recognizedText,
+            latex: (parsed.latex || '').trim(),
+            isMath: Boolean(parsed.isMath),
             x: rectWorld.x,
             y: rectWorld.y,
             width: Math.max(100, rectWorld.width),
@@ -2411,7 +2795,6 @@ ${userVectorSummary}`
           updateHistoryButtons();
           renderInkLayer();
           renderUILayer();
-          saveNotebookToStorage(true);
           showToast('Đã gắn văn bản lên giấy (kéo để chỉnh vị trí hoặc Ctrl+Z hoàn tác)');
         } catch (err) {
           showToast(`Lỗi OpenAI: ${err.message}`, 3600);
@@ -2441,7 +2824,7 @@ ${userVectorSummary}`
         const p1 = worldToScreen(box.x - 2, box.y - 2);
         const p2 = worldToScreen(box.x + Math.max(box.width, 140) + 6, box.y + Math.max(box.height, 36) + 8);
 
-        inlineObjectEditor.value = obj.text || '';
+        inlineObjectEditor.value = (obj.isMath && obj.latex) ? obj.latex : (obj.text || '');
         inlineObjectEditor.style.left = `${Math.max(8, Math.round(p1.x))}px`;
         inlineObjectEditor.style.top = `${Math.max(54, Math.round(p1.y))}px`;
         inlineObjectEditor.style.width = `${Math.min(state.viewW - 16, Math.max(150, Math.round(p2.x - p1.x)))}px`;
@@ -2466,13 +2849,16 @@ ${userVectorSummary}`
         inlineObjectEditor.classList.add('hidden');
         if (newText) {
           obj.text = newText;
+          if (obj.isMath || isMathFormulaItem({ text: newText })) {
+            obj.isMath = true;
+            obj.latex = newText;
+          }
         } else {
           state.items = state.items.filter(it => it !== obj);
           if (state.selectedObject === obj) state.selectedObject = null;
         }
         renderInkLayer();
         renderUILayer();
-        saveNotebookToStorage(true);
       }
 
       inlineObjectEditor.addEventListener('blur', commitInlineObjectEdit);
@@ -2500,7 +2886,6 @@ ${userVectorSummary}`
         state.selectedObject.fontSize = Math.max(12, Math.round(((state.selectedObject.fontSize || 15.5) - 1) * 10) / 10);
         renderInkLayer();
         renderUILayer();
-        saveNotebookToStorage(true);
       });
 
       document.getElementById('btn-obj-font-inc').addEventListener('click', () => {
@@ -2508,7 +2893,6 @@ ${userVectorSummary}`
         state.selectedObject.fontSize = Math.min(22, Math.round(((state.selectedObject.fontSize || 15.5) + 1) * 10) / 10);
         renderInkLayer();
         renderUILayer();
-        saveNotebookToStorage(true);
       });
 
       document.getElementById('btn-obj-bold').addEventListener('click', () => {
@@ -2516,7 +2900,6 @@ ${userVectorSummary}`
         state.selectedObject.weight = state.selectedObject.weight === 'bold' ? 'normal' : 'bold';
         renderInkLayer();
         renderUILayer();
-        saveNotebookToStorage(true);
       });
 
       document.getElementById('btn-obj-italic').addEventListener('click', () => {
@@ -2524,7 +2907,6 @@ ${userVectorSummary}`
         state.selectedObject.italic = !state.selectedObject.italic;
         renderInkLayer();
         renderUILayer();
-        saveNotebookToStorage(true);
       });
 
       document.getElementById('btn-obj-edit').addEventListener('click', () => {
@@ -2538,7 +2920,6 @@ ${userVectorSummary}`
         updateHistoryButtons();
         renderInkLayer();
         renderUILayer();
-        saveNotebookToStorage(true);
       });
 
       window.addEventListener('keydown', (e) => {
@@ -2560,9 +2941,15 @@ ${userVectorSummary}`
         }
       });
 
+      window.addEventListener('beforeunload', (e) => {
+        if (state.items.length > 0) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
       window.addEventListener('resize', resizeCanvases);
+      try { localStorage.removeItem('smartpaper_a4_notebook_v1'); localStorage.removeItem('smartpaper_a4_notebook_v2'); } catch {}
       syncApiKeyUI(getSavedApiKey());
-      loadNotebookFromStorage();
       resizeCanvases();
       fitPageToWidth(true);
       if (document.fonts && document.fonts.ready) {
