@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Sổ Tay Vẽ & Ghi Chú Thông Minh AI</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Patrick+Hand&family=Playpen+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     * {
       box-sizing: border-box;
@@ -278,7 +279,7 @@
     <canvas id="ui-canvas" class="layer-canvas"></canvas>
   </main>
 
-  <!-- THANH HEADER TRÊN CÙNG (PC: Đầy đủ công cụ | Mobile: Tiêu đề + Undo/Redo + Menu) -->
+  <!-- THANH HEADER TRÊN CÙNG -->
   <header id="top-dock-container" class="glass-bar fixed top-0 left-0 right-0 h-[48px] md:h-[52px] z-30 border-b flex items-center">
     <div class="w-full h-full px-3 md:px-4 flex items-center justify-between gap-2">
       
@@ -316,9 +317,14 @@
             <span>Dạ quang</span>
           </button>
 
-          <button data-tool="eraser" type="button" title="Xoá nét vẽ" class="seg-tool-btn flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:bg-white/70 whitespace-nowrap">
+          <button data-tool="eraser" type="button" title="Xoá nét vẽ hoặc object AI" class="seg-tool-btn flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:bg-white/70 whitespace-nowrap">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
             <span>Xoá</span>
+          </button>
+
+          <button data-tool="select" type="button" title="Chọn, kéo vị trí & sửa object văn bản AI" class="seg-tool-btn flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:bg-white/70 whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>
+            <span>Chọn</span>
           </button>
         </div>
 
@@ -334,7 +340,7 @@
           <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
 
-        <button id="btn-ai-beautify" type="button" title="Khoanh vùng làm đẹp bằng AI" class="ai-dark-btn flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
+        <button id="btn-ai-beautify" type="button" title="Khoanh vùng chuyển chữ viết tay thành văn bản bằng OpenAI" class="ai-dark-btn flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
           <span>AI</span>
         </button>
@@ -537,7 +543,7 @@
         </div>
       </div>
 
-      <!-- Quản lý trang & Lưu/Xuất -->
+      <!-- Quản lý trang & Lưu/Load ZIP/Xuất -->
       <div class="pt-1 border-t border-slate-100 space-y-1.5">
         <button type="button" id="btn-add-page-menu" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-100 text-slate-800 text-xs font-semibold transition">
           <span class="flex items-center gap-2">
@@ -548,16 +554,22 @@
         </button>
 
         <div class="grid grid-cols-2 gap-1.5">
-          <button type="button" id="btn-save" class="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold transition">
-            <svg class="w-3.5 h-3.5 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-            <span>Lưu note</span>
+          <button type="button" id="btn-save-zip" title="Tải xuống gói ZIP chứa vector nét chữ, văn bản AI và ảnh PNG từng trang" class="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Lưu ZIP</span>
           </button>
 
-          <button type="button" id="btn-export-png" class="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold transition">
-            <svg class="w-3.5 h-3.5 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Xuất PNG</span>
+          <button type="button" id="btn-load-zip" title="Mở file ZIP đã lưu để khôi phục vector và ảnh" class="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold transition">
+            <svg class="w-3.5 h-3.5 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Load ZIP</span>
           </button>
         </div>
+        <input type="file" id="input-load-zip" accept=".zip,application/zip" class="hidden">
+
+        <button type="button" id="btn-export-png" class="w-full flex items-center justify-center gap-1.5 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold transition">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Xuất ảnh PNG toàn bộ</span>
+        </button>
 
         <button type="button" id="btn-clear" class="w-full flex items-center justify-center gap-2 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -567,7 +579,7 @@
     </div>
   </header>
 
-  <!-- THANH CÔNG CỤ DƯỚI CÙNG CHO MOBILE (4 Bút/Tẩy + Nút AI) -->
+  <!-- THANH CÔNG CỤ DƯỚI CÙNG CHO MOBILE -->
   <nav aria-label="Công cụ vẽ nhanh trên điện thoại" class="glass-bar md:hidden fixed bottom-0 left-0 right-0 h-[52px] z-30 border-t px-3 flex items-center justify-between gap-2">
     <div class="flex items-center gap-1 flex-1 justify-around">
       <button data-tool="ballpoint" type="button" aria-label="Bút bi" title="Bút bi" class="seg-tool-btn is-active w-10 h-9 px-0 flex items-center justify-center text-slate-700">
@@ -585,9 +597,13 @@
       <button data-tool="eraser" type="button" aria-label="Xoá" title="Xoá" class="seg-tool-btn w-10 h-9 px-0 flex items-center justify-center text-slate-700">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
       </button>
+
+      <button data-tool="select" type="button" aria-label="Chọn object" title="Chọn & sửa object" class="seg-tool-btn w-10 h-9 px-0 flex items-center justify-center text-slate-700">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>
+      </button>
     </div>
 
-    <button id="mobile-btn-ai" type="button" title="Khoanh vùng làm đẹp bằng AI" class="ai-dark-btn flex items-center gap-1.5 text-xs font-semibold shrink-0">
+    <button id="mobile-btn-ai" type="button" title="Khoanh vùng chuyển chữ viết tay thành văn bản bằng OpenAI" class="ai-dark-btn flex items-center gap-1.5 text-xs font-semibold shrink-0">
       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
       <span>AI</span>
     </button>
@@ -606,61 +622,63 @@
 
   <!-- THANH HƯỚNG DẪN KHI KHOANH VÙNG AI -->
   <div id="crop-guide-bar" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-3 backdrop-blur-md max-w-[94vw]">
-    <span class="truncate">Kéo khung chọn vùng viết tay / hình vẽ cần làm đẹp</span>
+    <span class="truncate">Kéo khung chọn vùng viết tay — thả tay để AI nhận diện & gán trực tiếp lên giấy</span>
     <button type="button" id="btn-cancel-crop" class="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold shrink-0 transition">Huỷ</button>
   </div>
 
-  <!-- KHUNG TRỢ LÝ LÀM ĐẸP AI NỔI ĐÈ TRÊN TRANG GIẤY -->
-  <section id="ai-chat-overlay" class="hidden ai-chat-card fixed inset-x-3 bottom-14 md:inset-x-auto md:bottom-auto md:top-16 md:right-5 md:w-[356px] rounded-2xl z-40 flex flex-col max-h-[55vh] md:max-h-[76vh] overflow-hidden">
-    <div id="ai-chat-header" class="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 md:cursor-move">
-      <div class="flex items-center gap-2">
-        <span class="w-6 h-6 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
-        </span>
-        <div>
-          <h3 class="text-xs font-bold text-slate-900 leading-tight">Trợ lý Làm đẹp AI</h3>
-          <p class="text-[10px] text-slate-500">Gửi kèm vùng ảnh A4 vừa khoanh</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-1">
-        <button type="button" id="btn-recrop-ai" class="px-2 py-1 rounded-lg hover:bg-slate-200/70 text-[11px] font-semibold text-slate-600 transition">Chọn lại</button>
-        <button type="button" id="btn-close-ai-chat" class="w-6 h-6 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-slate-900 flex items-center justify-center transition">✕</button>
-      </div>
-    </div>
+  <!-- CHỈ BÁO ĐANG XỬ LÝ OPENAI -->
+  <div id="ai-processing-pill" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 bg-blue-600 text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2.5">
+    <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+    <span>Đang gửi ảnh & vector nét chữ tới OpenAI...</span>
+  </div>
 
-    <div id="ai-chat-body" class="p-3 overflow-y-auto custom-scroll space-y-3 flex-1">
-      <div class="bg-slate-100/90 border border-slate-200/80 rounded-xl p-2 flex items-center gap-2.5">
-        <img id="ai-crop-preview-img" src="" alt="Vùng ảnh đã chọn" class="w-16 h-14 object-contain bg-white rounded-lg border border-slate-200 shrink-0">
-        <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold text-slate-800 truncate">Vùng cắt từ trang A4</div>
-          <div id="ai-crop-dimensions" class="text-[10px] text-slate-500 mt-0.5 tabular-nums">0 × 0 px</div>
-          <div class="text-[10px] text-blue-600 font-medium mt-0.5">Sẵn sàng xử lý với Prompt</div>
+  <!-- POPUP THÔNG BÁO THIẾU OPENAI API KEY -->
+  <div id="apikey-missing-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        </div>
+        <div class="space-y-1">
+          <h4 class="text-sm font-bold text-slate-900">Chưa có OpenAI API Key</h4>
+          <p class="text-xs text-slate-500 leading-relaxed">Tính năng nhận diện nét chữ & gắn văn bản trực tiếp lên giấy cần OpenAI API Key (model <code class="text-slate-700 font-mono">gpt-4o</code>).</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-1.5">
-        <button type="button" data-ai-prompt="Làm thẳng nét vẽ hình học và cân đối bố cục" class="ai-prompt-chip px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-[11px] font-medium transition">Làm thẳng nét hình học</button>
-        <button type="button" data-ai-prompt="Chuyển chữ viết tay thành văn bản rõ nét, sạch đẹp" class="ai-prompt-chip px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-[11px] font-medium transition">Chuẩn hoá chữ viết tay</button>
-        <button type="button" data-ai-prompt="Tăng độ tương phản, làm sắc nét mực và khử nhiễu nền" class="ai-prompt-chip px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-[11px] font-medium transition">Làm nét & sạch nền</button>
+      <div class="space-y-1.5">
+        <label for="modal-apikey-input" class="block text-[11px] font-semibold text-slate-700">Nhập OpenAI API Key của bạn</label>
+        <input type="password" id="modal-apikey-input" placeholder="sk-proj-..." autocomplete="off" class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-blue-500 rounded-xl px-3 h-9 text-xs text-slate-900 outline-none">
       </div>
 
-      <div id="ai-messages-list" class="space-y-2.5"></div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="btn-close-apikey-modal" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Đóng</button>
+        <button type="button" id="btn-save-modal-apikey" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">Lưu Key & Tiếp tục</button>
+      </div>
     </div>
+  </div>
 
-    <form id="ai-prompt-form" class="p-2.5 border-t border-slate-100 bg-white flex items-center gap-1.5">
-      <input type="text" id="ai-prompt-input" placeholder="Nhập yêu cầu làm đẹp..." autocomplete="off" class="flex-1 bg-slate-100 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none transition">
-      <button type="submit" id="btn-send-ai-prompt" class="h-8 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1 shrink-0 transition">
-        <span>Gửi</span>
-      </button>
-    </form>
-  </section>
+  <!-- THANH ĐIỀU KHIỂN OBJECT VĂN BẢN AI ĐANG CHỌN TRÊN GIẤY -->
+  <div id="object-toolbar" class="hidden fixed z-40 bg-slate-900/95 text-white px-2 py-1.5 rounded-xl shadow-xl backdrop-blur-md flex items-center gap-1 text-xs">
+    <button type="button" id="btn-obj-font-dec" title="Giảm cỡ chữ" class="px-2 py-1 rounded-lg hover:bg-white/15 font-semibold">A−</button>
+    <span id="obj-font-size-label" class="px-1.5 text-[11px] font-mono text-slate-300 tabular-nums">15.5px</span>
+    <button type="button" id="btn-obj-font-inc" title="Tăng cỡ chữ" class="px-2 py-1 rounded-lg hover:bg-white/15 font-semibold">A+</button>
+    <span class="w-px h-4 bg-white/20 mx-0.5"></span>
+    <button type="button" id="btn-obj-bold" title="In đậm" class="px-2 py-1 rounded-lg hover:bg-white/15 font-bold">B</button>
+    <button type="button" id="btn-obj-italic" title="In nghiêng" class="px-2 py-1 rounded-lg hover:bg-white/15 italic">I</button>
+    <span class="w-px h-4 bg-white/20 mx-0.5"></span>
+    <button type="button" id="btn-obj-edit" title="Sửa nội dung chữ trực tiếp" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold">Sửa chữ</button>
+    <button type="button" id="btn-obj-delete" title="Xoá object này" class="px-2 py-1 rounded-lg hover:bg-rose-500/80 text-rose-300 hover:text-white font-semibold">Xoá</button>
+  </div>
+
+  <!-- Ô NHẬP SỬA TRỰC TIẾP TRÊN MẶT GIẤY (NỀN TRONG SUỐT NHÌN THẤY DÒNG KẺ) -->
+  <textarea id="inline-object-editor" rows="3" class="hidden fixed z-40 bg-blue-50/25 border border-blue-500 rounded-md outline-none resize-none p-1 leading-normal shadow-sm" style="font-family: 'Patrick Hand', 'Playpen Sans', 'Inter', cursive, sans-serif;"></textarea>
 
   <!-- MODAL XÁC NHẬN XOÁ TOÀN BỘ -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-100 space-y-4">
       <div class="space-y-1.5">
         <h4 class="text-sm font-bold text-slate-900">Xoá toàn bộ nội dung?</h4>
-        <p class="text-xs text-slate-500 leading-relaxed">Tất cả nét vẽ, nội dung AI và các trang phụ sẽ được đưa về 1 trang giấy A4 trắng sạch.</p>
+        <p class="text-xs text-slate-500 leading-relaxed">Tất cả nét vẽ, văn bản AI và các trang phụ sẽ được đưa về 1 trang giấy A4 trắng sạch.</p>
       </div>
       <div class="flex items-center justify-end gap-2">
         <button type="button" id="btn-cancel-clear" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Huỷ</button>
@@ -679,7 +697,8 @@
       const A4_WIDTH = 794;
       const A4_HEIGHT = 1123;
       const PAGE_GAP = 28;
-      const STORAGE_KEY = 'smartpaper_a4_notebook_v1';
+      const RULED_LINE_SPACING = 32;
+      const STORAGE_KEY = 'smartpaper_a4_notebook_v2';
       const API_KEY_STORAGE = 'smartpaper_openai_api_key_v1';
 
       const state = {
@@ -695,6 +714,10 @@
         viewW: window.innerWidth,
         viewH: window.innerHeight,
         dpr: Math.min(window.devicePixelRatio || 1, 2.5),
+        // Các phần tử trong state.items:
+        // 1. { type: 'stroke', tool, color, baseSize, sizeMode, zoomAtDraw, points: [{x,y,p,t}] }
+        // 2. { type: 'ai-text', text, x, y, width, height, fontSize, lineHeight, color, align, weight, italic, replacedStrokes }
+        // 3. { type: 'ai-image', src, x, y, width, height }
         items: [],
         redoStack: [],
         activeStroke: null,
@@ -709,10 +732,15 @@
         pinchStartZoom: 1,
         pinchCenterScreen: { x: 0, y: 0 },
         isCropping: false,
+        isAiBusy: false,
         cropStartWorld: null,
         cropEndWorld: null,
-        lastCropRectWorld: null,
-        lastCropDataUrl: ''
+        resumeCropAfterKey: false,
+        selectedObject: null,
+        objectDragMode: null, // 'move' | 'resize-right'
+        objectDragStartWorld: null,
+        objectInitialGeom: null,
+        editingObject: null
       };
 
       const loadedImageCache = new Map();
@@ -728,11 +756,11 @@
       let toastTimer = null;
       const toastBanner = document.getElementById('toast-banner');
 
-      function showToast(message) {
+      function showToast(message, duration = 2400) {
         toastBanner.textContent = message;
         toastBanner.classList.remove('hidden');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastBanner.classList.add('hidden'), 2000);
+        toastTimer = setTimeout(() => toastBanner.classList.add('hidden'), duration);
       }
 
       function screenToWorld(sx, sy) {
@@ -815,12 +843,11 @@
         ctx.clip();
 
         if (state.paperType === 'ruled') {
-          const lineSpacing = 32;
           const startY = topY + 76;
           ctx.strokeStyle = '#E2E8F0';
           ctx.lineWidth = 1 / state.zoom;
           ctx.beginPath();
-          for (let y = startY; y < topY + A4_HEIGHT - 44; y += lineSpacing) {
+          for (let y = startY; y < topY + A4_HEIGHT - 44; y += RULED_LINE_SPACING) {
             ctx.moveTo(28, y);
             ctx.lineTo(A4_WIDTH - 28, y);
           }
@@ -938,6 +965,114 @@
         ctx.restore();
       }
 
+      // Render khối văn bản vector trực tiếp lên mặt giấy (trong suốt, ăn khớp dòng kẻ, không hộp trắng đè nền)
+      function wrapParagraphLines(ctx, paragraph, maxWidth) {
+        if (!paragraph) return [''];
+        const words = paragraph.split(/\s+/);
+        const lines = [];
+        let current = '';
+        for (let i = 0; i < words.length; i++) {
+          const word = words[i];
+          const test = current ? current + ' ' + word : word;
+          if (ctx.measureText(test).width > maxWidth && current) {
+            lines.push(current);
+            current = word;
+          } else {
+            current = test;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      // Font Tiny Notes: nét mảnh, nhỏ gọn như chữ ghi chú sổ tay tự nhiên, vừa vặn trong ô dòng
+      const TINY_NOTES_FONT_STACK = "'Patrick Hand', 'Playpen Sans', 'Inter', -apple-system, BlinkMacSystemFont, cursive, sans-serif";
+
+      function getDefaultLineHeightForPaper() {
+        if (state.paperType === 'ruled') return RULED_LINE_SPACING; // 32px
+        if (state.paperType === 'grid' || state.paperType === 'dotted') return 24; // khớp bước ô li / chấm bi 24px
+        return 24;
+      }
+
+      function computeAiTextLayout(ctx, item) {
+        const fontWeight = item.weight === 'bold' ? '600' : '400';
+        const fontStyle = item.italic ? 'italic ' : '';
+        // Tiny Notes: cỡ chữ nhỏ gọn (13px - 19px, mặc định 15.5px) nằm lọt thỏm đẹp mắt bên trong dòng kẻ
+        const fontSize = Math.max(12.5, Math.min(20, item.fontSize || 15.5));
+        ctx.font = `${fontStyle}${fontWeight} ${fontSize}px ${TINY_NOTES_FONT_STACK}`;
+
+        const maxWidth = Math.max(72, item.width || 220);
+        const rawParagraphs = String(item.text || '').split(/\r?\n/);
+        const lines = [];
+        for (const p of rawParagraphs) {
+          const wrapped = wrapParagraphLines(ctx, p.trim(), maxWidth);
+          lines.push(...wrapped);
+        }
+
+        const lineHeight = item.lineHeight || getDefaultLineHeightForPaper();
+        let maxLineW = 0;
+        for (const l of lines) {
+          maxLineW = Math.max(maxLineW, ctx.measureText(l).width);
+        }
+        const totalHeight = Math.max(lineHeight, lines.length * lineHeight);
+        return {
+          lines,
+          fontSize,
+          lineHeight,
+          fontString: ctx.font,
+          measuredWidth: Math.min(maxWidth, Math.max(36, maxLineW)),
+          measuredHeight: totalHeight
+        };
+      }
+
+      function drawAiTextOnPaper(ctx, item) {
+        if (!item.text) return;
+        ctx.save();
+        const layout = computeAiTextLayout(ctx, item);
+        ctx.font = layout.fontString;
+        ctx.fillStyle = item.color || '#18181b';
+        ctx.textBaseline = 'alphabetic';
+
+        const align = item.align || 'left';
+        ctx.textAlign = align;
+        let anchorX = item.x;
+        if (align === 'center') anchorX = item.x + (item.width || layout.measuredWidth) / 2;
+        else if (align === 'right') anchorX = item.x + (item.width || layout.measuredWidth);
+
+        const pageIdx = Math.max(0, Math.floor(item.y / (A4_HEIGHT + PAGE_GAP)));
+        const pageTop = getPageTopY(pageIdx);
+        let firstBaselineY = item.y + layout.fontSize;
+
+        if (state.paperType === 'ruled') {
+          // Đặt baseline ngồi gọn trên đường kẻ ngang (cách đường kẻ 4px để dấu nặng/chân chữ p,g,y không bị cắt)
+          const firstRuledLine = pageTop + 76;
+          const approxBottom = item.y + layout.fontSize + 4;
+          const lineStepIdx = Math.max(0, Math.round((approxBottom - firstRuledLine) / RULED_LINE_SPACING));
+          firstBaselineY = firstRuledLine + lineStepIdx * RULED_LINE_SPACING - 4;
+        } else if (state.paperType === 'grid' || state.paperType === 'dotted') {
+          // Căn khớp lưới 24px của giấy ô li / chấm bi
+          const step = 24;
+          const firstGridLine = pageTop + step;
+          const approxBottom = item.y + layout.fontSize + 3;
+          const gridStepIdx = Math.max(0, Math.round((approxBottom - firstGridLine) / step));
+          firstBaselineY = firstGridLine + gridStepIdx * step - 3;
+        }
+
+        for (let i = 0; i < layout.lines.length; i++) {
+          ctx.fillText(layout.lines[i], anchorX, firstBaselineY + i * layout.lineHeight);
+        }
+
+        const boxHeight = Math.max(layout.lineHeight, (layout.lines.length - 1) * layout.lineHeight + layout.fontSize + 8);
+        item.computedBox = {
+          x: item.x,
+          y: firstBaselineY - layout.fontSize,
+          width: Math.max(item.width || 100, layout.measuredWidth),
+          height: boxHeight
+        };
+        item.height = boxHeight;
+        ctx.restore();
+      }
+
       function renderInkLayer() {
         inkCtx.save();
         inkCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
@@ -980,7 +1115,11 @@
 
           for (let i = 0; i < allItems.length; i++) {
             const item = allItems[i];
-            if (item.type === 'ai-image') {
+            if (item.type === 'ai-text') {
+              if (item.y + (item.height || 80) >= topY - 40 && item.y <= bottomY + 40) {
+                drawAiTextOnPaper(inkCtx, item);
+              }
+            } else if (item.type === 'ai-image') {
               if (item.y + item.height >= topY && item.y <= bottomY) {
                 let img = loadedImageCache.get(item.src);
                 if (!img) {
@@ -1005,10 +1144,73 @@
         inkCtx.restore();
       }
 
+      const objectToolbar = document.getElementById('object-toolbar');
+      const objFontSizeLabel = document.getElementById('obj-font-size-label');
+      const inlineObjectEditor = document.getElementById('inline-object-editor');
+
+      function updateObjectToolbarPosition() {
+        const obj = state.selectedObject;
+        if (!obj || !state.items.includes(obj) || state.editingObject) {
+          objectToolbar.classList.add('hidden');
+          return;
+        }
+        const box = obj.computedBox || { x: obj.x, y: obj.y, width: obj.width || 160, height: obj.height || 32 };
+        const topLeftScr = worldToScreen(box.x, box.y);
+        const bottomRightScr = worldToScreen(box.x + box.width, box.y + box.height);
+
+        objFontSizeLabel.textContent = `${Number(obj.fontSize || 15.5).toFixed(1).replace(/\.0$/, '')}px`;
+        objectToolbar.classList.remove('hidden');
+
+        const tbW = objectToolbar.offsetWidth || 280;
+        const tbH = objectToolbar.offsetHeight || 36;
+        let left = topLeftScr.x;
+        if (left + tbW > state.viewW - 12) left = Math.max(12, state.viewW - tbW - 12);
+        left = Math.max(12, left);
+
+        let top = topLeftScr.y - tbH - 10;
+        if (top < 58) top = Math.min(state.viewH - tbH - 60, bottomRightScr.y + 10);
+        objectToolbar.style.left = `${Math.round(left)}px`;
+        objectToolbar.style.top = `${Math.round(top)}px`;
+      }
+
       function renderUILayer() {
         uiCtx.save();
         uiCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
         uiCtx.clearRect(0, 0, state.viewW, state.viewH);
+
+        // Vẽ khung chọn object văn bản vector AI (không che nền giấy)
+        if (state.selectedObject && state.items.includes(state.selectedObject) && !state.editingObject) {
+          const box = state.selectedObject.computedBox || {
+            x: state.selectedObject.x,
+            y: state.selectedObject.y,
+            width: state.selectedObject.width || 160,
+            height: state.selectedObject.height || 32
+          };
+          const p1 = worldToScreen(box.x - 4, box.y - 3);
+          const p2 = worldToScreen(box.x + box.width + 4, box.y + box.height + 3);
+          const rw = p2.x - p1.x;
+          const rh = p2.y - p1.y;
+
+          uiCtx.save();
+          uiCtx.strokeStyle = '#2563EB';
+          uiCtx.lineWidth = 1.5;
+          uiCtx.setLineDash([4, 3]);
+          uiCtx.strokeRect(p1.x, p1.y, rw, rh);
+          uiCtx.setLineDash([]);
+
+          // Tay nắm kéo giãn chiều rộng (reflow dòng) ở cạnh phải
+          const handleX = p2.x;
+          const handleY = p1.y + rh / 2;
+          uiCtx.fillStyle = '#FFFFFF';
+          uiCtx.strokeStyle = '#2563EB';
+          uiCtx.lineWidth = 2;
+          uiCtx.beginPath();
+          uiCtx.arc(handleX, handleY, 5.5, 0, Math.PI * 2);
+          uiCtx.fill();
+          uiCtx.stroke();
+          uiCtx.restore();
+        }
+        updateObjectToolbarPosition();
 
         if (state.tool === 'eraser' && state.eraserCursorWorld && !state.isCropping) {
           const scr = worldToScreen(state.eraserCursorWorld.x, state.eraserCursorWorld.y);
@@ -1022,6 +1224,16 @@
           uiCtx.lineWidth = 1.5;
           uiCtx.stroke();
           uiCtx.restore();
+        }
+
+        if (state.objectDragMode) {
+          state.objectDragMode = null;
+          state.objectDragStartWorld = null;
+          state.objectInitialGeom = null;
+          uiCanvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+          saveNotebookToStorage(true);
+          renderUILayer();
+          return;
         }
 
         if (state.isCropping && state.cropStartWorld && state.cropEndWorld) {
@@ -1076,6 +1288,11 @@
                   break;
                 }
               }
+            }
+          } else if (item.type === 'ai-text') {
+            const box = item.computedBox || { x: item.x, y: item.y, width: item.width || 160, height: item.height || 36 };
+            if (wx >= box.x - 6 && wx <= box.x + box.width + 6 && wy >= box.y - 6 && wy <= box.y + box.height + 6) {
+              hit = true;
             }
           } else if (item.type === 'ai-image') {
             if (wx >= item.x - 6 && wx <= item.x + item.width + 6 && wy >= item.y - 6 && wy <= item.y + item.height + 6) {
@@ -1132,12 +1349,71 @@
         state.activePointerId = e.pointerId;
         const worldPt = screenToWorld(e.clientX, e.clientY);
 
+        if (state.editingObject) {
+          commitInlineObjectEdit();
+        }
+
         if (state.isCropping) {
+          state.selectedObject = null;
           state.cropStartWorld = worldPt;
           state.cropEndWorld = worldPt;
           renderUILayer();
           return;
         }
+
+        // Kiểm tra bấm vào tay nắm hoặc thân của object đang được chọn
+        if (state.selectedObject && state.items.includes(state.selectedObject)) {
+          const box = state.selectedObject.computedBox || {
+            x: state.selectedObject.x,
+            y: state.selectedObject.y,
+            width: state.selectedObject.width || 160,
+            height: state.selectedObject.height || 32
+          };
+          const handleWorldX = box.x + box.width + 4;
+          const handleWorldY = box.y + box.height / 2;
+          if (Math.hypot(worldPt.x - handleWorldX, worldPt.y - handleWorldY) <= 14 / state.zoom) {
+            state.objectDragMode = 'resize-right';
+            state.objectDragStartWorld = worldPt;
+            state.objectInitialGeom = { x: state.selectedObject.x, y: state.selectedObject.y, width: state.selectedObject.width || box.width };
+            uiCanvas.style.cursor = 'ew-resize';
+            return;
+          }
+          if (
+            worldPt.x >= box.x - 6 &&
+            worldPt.x <= box.x + box.width + 6 &&
+            worldPt.y >= box.y - 6 &&
+            worldPt.y <= box.y + box.height + 6
+          ) {
+            state.objectDragMode = 'move';
+            state.objectDragStartWorld = worldPt;
+            state.objectInitialGeom = { x: state.selectedObject.x, y: state.selectedObject.y, width: state.selectedObject.width || box.width };
+            uiCanvas.style.cursor = 'move';
+            return;
+          }
+        }
+
+        // Nếu đang ở công cụ "Chọn", tìm object văn bản AI tại điểm chạm
+        if (state.tool === 'select') {
+          const hitObj = findAiTextObjectAtWorld(worldPt.x, worldPt.y);
+          state.selectedObject = hitObj;
+          if (hitObj) {
+            const box = hitObj.computedBox || { x: hitObj.x, y: hitObj.y, width: hitObj.width || 160, height: hitObj.height || 32 };
+            state.objectDragMode = 'move';
+            state.objectDragStartWorld = worldPt;
+            state.objectInitialGeom = { x: hitObj.x, y: hitObj.y, width: hitObj.width || box.width };
+            uiCanvas.style.cursor = 'move';
+          } else {
+            state.objectDragMode = null;
+          }
+          renderUILayer();
+          return;
+        }
+
+        if (state.selectedObject) {
+          state.selectedObject = null;
+          renderUILayer();
+        }
+
         if (state.tool === 'pan') {
           state.panStartScreen = { x: e.clientX, y: e.clientY };
           state.panStartOffset = { x: state.offsetX, y: state.offsetY };
@@ -1186,6 +1462,20 @@
         }
         if (!state.isPointerDown || e.pointerId !== state.activePointerId) return;
 
+        if (state.objectDragMode && state.selectedObject && state.objectDragStartWorld && state.objectInitialGeom) {
+          const dx = worldPt.x - state.objectDragStartWorld.x;
+          const dy = worldPt.y - state.objectDragStartWorld.y;
+          if (state.objectDragMode === 'move') {
+            state.selectedObject.x = Math.max(12, Math.min(A4_WIDTH - 40, state.objectInitialGeom.x + dx));
+            state.selectedObject.y = Math.max(12, state.objectInitialGeom.y + dy);
+          } else if (state.objectDragMode === 'resize-right') {
+            state.selectedObject.width = Math.max(72, Math.min(A4_WIDTH - state.selectedObject.x - 16, state.objectInitialGeom.width + dx));
+          }
+          renderInkLayer();
+          renderUILayer();
+          return;
+        }
+
         if (state.isCropping) {
           state.cropEndWorld = worldPt;
           renderUILayer();
@@ -1226,13 +1516,24 @@
         state.isPointerDown = false;
         state.activePointerId = null;
 
+        if (state.objectDragMode) {
+          state.objectDragMode = null;
+          state.objectDragStartWorld = null;
+          state.objectInitialGeom = null;
+          uiCanvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+          saveNotebookToStorage(true);
+          renderUILayer();
+          return;
+        }
+
         if (state.isCropping && state.cropStartWorld && state.cropEndWorld) {
           const x = Math.min(state.cropStartWorld.x, state.cropEndWorld.x);
           const y = Math.min(state.cropStartWorld.y, state.cropEndWorld.y);
           const w = Math.abs(state.cropEndWorld.x - state.cropStartWorld.x);
           const h = Math.abs(state.cropEndWorld.y - state.cropStartWorld.y);
-          if (w >= 16 && h >= 16) finalizeCropAndOpenAIChat({ x, y, width: w, height: h });
-          else {
+          if (w >= 16 && h >= 16) {
+            processCroppedRegionDirectly({ x, y, width: w, height: h });
+          } else {
             showToast('Vùng chọn quá nhỏ, vui lòng kéo rộng hơn');
             state.cropStartWorld = null;
             state.cropEndWorld = null;
@@ -1291,7 +1592,9 @@
           panLockBadge.classList.remove('hidden');
         } else {
           panLockBadge.classList.add('hidden');
-          uiCanvas.style.cursor = toolName === 'eraser' ? 'none' : 'crosshair';
+          if (toolName === 'eraser') uiCanvas.style.cursor = 'none';
+          else if (toolName === 'select') uiCanvas.style.cursor = 'default';
+          else uiCanvas.style.cursor = 'crosshair';
         }
         renderUILayer();
       }
@@ -1432,6 +1735,7 @@
         mobilePaperSelect.value = type;
         paperCardButtons.forEach(btn => btn.classList.toggle('is-active', btn.dataset.paper === type));
         renderPaperLayer();
+        renderInkLayer();
         saveNotebookToStorage(true);
       }
 
@@ -1451,7 +1755,14 @@
 
       function undoLastItem() {
         if (!state.items.length) return;
-        state.redoStack.push(state.items.pop());
+        const popped = state.items.pop();
+        // Nếu undo một khối văn bản AI vừa thay thế các nét viết tay, khôi phục lại các nét gốc
+        if (popped && popped.type === 'ai-text' && Array.isArray(popped.replacedStrokes) && popped.replacedStrokes.length > 0) {
+          state.items.push(...popped.replacedStrokes);
+          state.redoStack.push({ ...popped, _wasRestored: true });
+        } else {
+          state.redoStack.push(popped);
+        }
         updateHistoryButtons();
         renderInkLayer();
         saveNotebookToStorage(true);
@@ -1459,7 +1770,13 @@
 
       function redoLastItem() {
         if (!state.redoStack.length) return;
-        state.items.push(state.redoStack.pop());
+        const item = state.redoStack.pop();
+        if (item && item.type === 'ai-text' && item._wasRestored && Array.isArray(item.replacedStrokes)) {
+          const removeSet = new Set(item.replacedStrokes);
+          state.items = state.items.filter(it => !removeSet.has(it));
+          delete item._wasRestored;
+        }
+        state.items.push(item);
         updateHistoryButtons();
         renderInkLayer();
         saveNotebookToStorage(true);
@@ -1487,10 +1804,18 @@
 
       function saveNotebookToStorage(silent = false) {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ paperType: state.paperType, pageCount: state.pageCount, items: state.items }));
+          // Loại bỏ thuộc tính tạm thời như computedBox / replacedStrokes trùng lặp khi serialize
+          const cleanItems = state.items.map(it => {
+            if (it.type === 'ai-text') {
+              const { computedBox, replacedStrokes, ...rest } = it;
+              return rest;
+            }
+            return it;
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ paperType: state.paperType, pageCount: state.pageCount, items: cleanItems }));
           if (!silent) showToast('Đã lưu sổ tay vào trình duyệt');
         } catch {
-          if (!silent) showToast('Không thể lưu dữ liệu (bộ nhớ đầy)');
+          if (!silent) showToast('Không thể lưu dữ liệu tự động');
         }
       }
 
@@ -1510,7 +1835,167 @@
         } catch {}
       }
 
-      document.getElementById('btn-save').addEventListener('click', () => { saveNotebookToStorage(false); closeAllPopovers(); });
+      // ============================================================
+      // TẠO ẢNH TỪNG TRANG & LƯU / LOAD GÓI ZIP (VECTOR + ẢNH PNG)
+      // ============================================================
+      function renderSinglePageToCanvas(pageIdx, exportScale = 2) {
+        const c = document.createElement('canvas');
+        c.width = A4_WIDTH * exportScale;
+        c.height = A4_HEIGHT * exportScale;
+        const ctx = c.getContext('2d');
+
+        const prevZoom = state.zoom;
+        state.zoom = 1;
+        ctx.scale(exportScale, exportScale);
+
+        const topY = getPageTopY(pageIdx);
+        const bottomY = topY + A4_HEIGHT;
+        ctx.translate(0, -topY);
+
+        drawSingleA4PageBackground(ctx, pageIdx);
+
+        const hlCanvas = getHighlighterBuffer(pageIdx);
+        const hlCtx = hlCanvas.getContext('2d');
+        hlCtx.clearRect(0, 0, A4_WIDTH, A4_HEIGHT);
+        let hasHL = false;
+
+        state.items.forEach(item => {
+          if (item.type === 'stroke' && item.tool === 'highlighter') {
+            const fy = item.points[0]?.y ?? 0;
+            if (fy >= topY - 40 && fy <= bottomY + 40) {
+              drawStrokePath(hlCtx, item, topY);
+              hasHL = true;
+            }
+          }
+        });
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, topY, A4_WIDTH, A4_HEIGHT);
+        ctx.clip();
+
+        if (hasHL) {
+          ctx.save();
+          ctx.globalAlpha = 0.35;
+          ctx.drawImage(hlCanvas, 0, topY);
+          ctx.restore();
+        }
+
+        state.items.forEach(item => {
+          if (item.type === 'ai-text') {
+            if (item.y + (item.height || 80) >= topY - 40 && item.y <= bottomY + 40) {
+              drawAiTextOnPaper(ctx, item);
+            }
+          } else if (item.type === 'ai-image') {
+            const img = loadedImageCache.get(item.src);
+            if (img && img.complete) ctx.drawImage(img, item.x, item.y, item.width, item.height);
+          } else if (item.type === 'stroke' && item.tool !== 'highlighter') {
+            const fy = item.points[0]?.y ?? 0;
+            if (fy >= topY - 40 && fy <= bottomY + 40) drawStrokePath(ctx, item, 0);
+          }
+        });
+        ctx.restore();
+
+        state.zoom = prevZoom;
+        return c;
+      }
+
+      function canvasToBlob(canvas, type = 'image/png') {
+        return new Promise(resolve => canvas.toBlob(blob => resolve(blob), type));
+      }
+
+      document.getElementById('btn-save-zip').addEventListener('click', async () => {
+        closeAllPopovers();
+        if (typeof JSZip === 'undefined') {
+          showToast('Thiếu thư viện JSZip, không thể đóng gói ZIP');
+          return;
+        }
+        showToast('Đang đóng gói Vector & Ảnh vào file ZIP...');
+        try {
+          const zip = new JSZip();
+          const cleanItems = state.items.map(it => {
+            if (it.type === 'ai-text') {
+              const { computedBox, replacedStrokes, ...rest } = it;
+              return rest;
+            }
+            return it;
+          });
+
+          const vectorPayload = {
+            version: '2.0',
+            createdAt: new Date().toISOString(),
+            a4Width: A4_WIDTH,
+            a4Height: A4_HEIGHT,
+            pageGap: PAGE_GAP,
+            paperType: state.paperType,
+            pageCount: state.pageCount,
+            items: cleanItems
+          };
+
+          zip.file('notebook-vectors.json', JSON.stringify(vectorPayload, null, 2));
+
+          const imagesFolder = zip.folder('images');
+          for (let pageIdx = 0; pageIdx < state.pageCount; pageIdx++) {
+            const pageCanvas = renderSinglePageToCanvas(pageIdx, 2);
+            const blob = await canvasToBlob(pageCanvas, 'image/png');
+            if (blob) {
+              imagesFolder.file(`page-${String(pageIdx + 1).padStart(2, '0')}.png`, blob);
+            }
+          }
+
+          const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+          const link = document.createElement('a');
+          link.download = `SmartPaper-A4-${Date.now()}.zip`;
+          link.href = URL.createObjectURL(zipBlob);
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+          showToast('Đã lưu file ZIP (gồm Vector JSON + Ảnh PNG từng trang)');
+        } catch (err) {
+          showToast('Lỗi khi tạo file ZIP: ' + err.message);
+        }
+      });
+
+      const inputLoadZip = document.getElementById('input-load-zip');
+      document.getElementById('btn-load-zip').addEventListener('click', () => {
+        closeAllPopovers();
+        inputLoadZip.value = '';
+        inputLoadZip.click();
+      });
+
+      inputLoadZip.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (typeof JSZip === 'undefined') {
+          showToast('Thiếu thư viện JSZip, không thể mở file ZIP');
+          return;
+        }
+        try {
+          const zip = await JSZip.loadAsync(file);
+          const vectorFile = zip.file('notebook-vectors.json');
+          if (!vectorFile) {
+            throw new Error('File ZIP không chứa dữ liệu vector (notebook-vectors.json)');
+          }
+          const jsonText = await vectorFile.async('string');
+          const data = JSON.parse(jsonText);
+
+          if (data.paperType) {
+            const matchedBtn = document.querySelector(`.paper-card-btn[data-paper="${data.paperType}"]`);
+            setPaperType(data.paperType, matchedBtn ? matchedBtn.dataset.paperLabel : 'Kẻ ngang');
+          }
+          state.pageCount = Math.max(1, Number(data.pageCount) || 1);
+          state.items = Array.isArray(data.items) ? data.items : [];
+          state.redoStack = [];
+          highlighterBuffers.clear();
+
+          updatePageCountBadge();
+          updateHistoryButtons();
+          fitPageToWidth(true);
+          saveNotebookToStorage(true);
+          showToast(`Đã khôi phục ${state.pageCount} trang & ${state.items.length} đối tượng vector từ ZIP`);
+        } catch (err) {
+          showToast('Không thể đọc file ZIP: ' + err.message, 3200);
+        }
+      });
 
       document.getElementById('btn-export-png').addEventListener('click', () => {
         closeAllPopovers();
@@ -1522,49 +2007,11 @@
         outCtx.fillStyle = '#E5E7EB';
         outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
 
-        const prevZoom = state.zoom;
-        state.zoom = 1;
-        outCtx.scale(exportScale, exportScale);
-
         for (let pageIdx = 0; pageIdx < state.pageCount; pageIdx++) {
-          const topY = getPageTopY(pageIdx);
-          const bottomY = topY + A4_HEIGHT;
-          drawSingleA4PageBackground(outCtx, pageIdx);
-          const hlCanvas = getHighlighterBuffer(pageIdx);
-          const hlCtx = hlCanvas.getContext('2d');
-          hlCtx.clearRect(0, 0, A4_WIDTH, A4_HEIGHT);
-          let hasHL = false;
-
-          state.items.forEach(item => {
-            if (item.type === 'stroke' && item.tool === 'highlighter') {
-              const fy = item.points[0]?.y ?? 0;
-              if (fy >= topY - 40 && fy <= bottomY + 40) { drawStrokePath(hlCtx, item, topY); hasHL = true; }
-            }
-          });
-
-          outCtx.save();
-          outCtx.beginPath();
-          outCtx.rect(0, topY, A4_WIDTH, A4_HEIGHT);
-          outCtx.clip();
-          if (hasHL) {
-            outCtx.save();
-            outCtx.globalAlpha = 0.35;
-            outCtx.drawImage(hlCanvas, 0, topY);
-            outCtx.restore();
-          }
-          state.items.forEach(item => {
-            if (item.type === 'ai-image') {
-              const img = loadedImageCache.get(item.src);
-              if (img && img.complete) outCtx.drawImage(img, item.x, item.y, item.width, item.height);
-            } else if (item.type === 'stroke' && item.tool !== 'highlighter') {
-              const fy = item.points[0]?.y ?? 0;
-              if (fy >= topY - 40 && fy <= bottomY + 40) drawStrokePath(outCtx, item, 0);
-            }
-          });
-          outCtx.restore();
+          const pCanvas = renderSinglePageToCanvas(pageIdx, exportScale);
+          outCtx.drawImage(pCanvas, 0, getPageTopY(pageIdx) * exportScale);
         }
 
-        state.zoom = prevZoom;
         const link = document.createElement('a');
         link.download = `SmartPaper-A4-${Date.now()}.png`;
         link.href = outCanvas.toDataURL('image/png');
@@ -1588,47 +2035,98 @@
         showToast('Đã xoá toàn bộ nội dung');
       });
 
+      // ============================================================
+      // QUẢN LÝ OPENAI API KEY + POPUP THÔNG BÁO THIẾU KEY
+      // ============================================================
       const btnAiBeautify = document.getElementById('btn-ai-beautify');
       const mobileBtnAi = document.getElementById('mobile-btn-ai');
       const cropGuideBar = document.getElementById('crop-guide-bar');
-      const aiChatOverlay = document.getElementById('ai-chat-overlay');
-      const aiCropPreviewImg = document.getElementById('ai-crop-preview-img');
-      const aiCropDimensions = document.getElementById('ai-crop-dimensions');
-      const aiMessagesList = document.getElementById('ai-messages-list');
-      const aiPromptInput = document.getElementById('ai-prompt-input');
+      const aiProcessingPill = document.getElementById('ai-processing-pill');
+      const apiKeyMissingModal = document.getElementById('apikey-missing-modal');
+      const modalApiKeyInput = document.getElementById('modal-apikey-input');
       const menuApiKeyInput = document.getElementById('menu-apikey-input');
       const apiKeyStatusBadge = document.getElementById('apikey-status-badge');
 
-      function initApiKeyUI() {
-        const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
-        if (savedKey) {
-          menuApiKeyInput.value = savedKey;
+      function getSavedApiKey() {
+        return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      }
+
+      function syncApiKeyUI(key) {
+        menuApiKeyInput.value = key;
+        modalApiKeyInput.value = key;
+        if (key) {
           apiKeyStatusBadge.textContent = 'Đã lưu Key';
           apiKeyStatusBadge.className = 'text-[10px] font-semibold text-emerald-600';
+        } else {
+          apiKeyStatusBadge.textContent = 'Chưa nhập';
+          apiKeyStatusBadge.className = 'text-[10px] font-medium text-slate-400';
+        }
+      }
+
+      function saveApiKeyValue(val) {
+        const trimmed = val.trim();
+        if (trimmed) {
+          localStorage.setItem(API_KEY_STORAGE, trimmed);
+          syncApiKeyUI(trimmed);
+          return true;
+        } else {
+          localStorage.removeItem(API_KEY_STORAGE);
+          syncApiKeyUI('');
+          return false;
         }
       }
 
       document.getElementById('btn-save-menu-apikey').addEventListener('click', () => {
-        const val = menuApiKeyInput.value.trim();
-        if (val) {
-          localStorage.setItem(API_KEY_STORAGE, val);
-          apiKeyStatusBadge.textContent = 'Đã lưu Key';
-          apiKeyStatusBadge.className = 'text-[10px] font-semibold text-emerald-600';
-          showToast('Đã lưu OpenAI API Key');
-        } else {
-          localStorage.removeItem(API_KEY_STORAGE);
-          apiKeyStatusBadge.textContent = 'Chưa nhập';
-          apiKeyStatusBadge.className = 'text-[10px] font-medium text-slate-400';
-          showToast('Đã xoá OpenAI API Key');
+        if (saveApiKeyValue(menuApiKeyInput.value)) showToast('Đã lưu OpenAI API Key');
+        else showToast('Đã xoá OpenAI API Key');
+      });
+
+      function openMissingApiKeyPopup(resumeCrop = false) {
+        state.resumeCropAfterKey = resumeCrop;
+        modalApiKeyInput.value = getSavedApiKey();
+        apiKeyMissingModal.classList.remove('hidden');
+        setTimeout(() => modalApiKeyInput.focus(), 50);
+      }
+
+      document.getElementById('btn-close-apikey-modal').addEventListener('click', () => {
+        apiKeyMissingModal.classList.add('hidden');
+        state.resumeCropAfterKey = false;
+      });
+
+      document.getElementById('btn-save-modal-apikey').addEventListener('click', () => {
+        const val = modalApiKeyInput.value.trim();
+        if (!val) {
+          showToast('Vui lòng nhập OpenAI API Key (sk-...)');
+          modalApiKeyInput.focus();
+          return;
+        }
+        saveApiKeyValue(val);
+        apiKeyMissingModal.classList.add('hidden');
+        showToast('Đã lưu OpenAI API Key');
+        if (state.resumeCropAfterKey) {
+          state.resumeCropAfterKey = false;
+          startCropMode();
         }
       });
+
+      function handleAiButtonClick() {
+        if (state.isAiBusy) return;
+        if (state.isCropping) {
+          cancelCropMode();
+          return;
+        }
+        if (!getSavedApiKey()) {
+          openMissingApiKeyPopup(true);
+          return;
+        }
+        startCropMode();
+      }
 
       function startCropMode() {
         closeAllPopovers();
         state.isCropping = true;
         state.cropStartWorld = null;
         state.cropEndWorld = null;
-        aiChatOverlay.classList.add('hidden');
         cropGuideBar.classList.remove('hidden');
         btnAiBeautify.classList.add('is-cropping');
         mobileBtnAi.classList.add('is-cropping');
@@ -1647,12 +2145,13 @@
         renderUILayer();
       }
 
-      btnAiBeautify.addEventListener('click', () => state.isCropping ? cancelCropMode() : startCropMode());
-      mobileBtnAi.addEventListener('click', () => state.isCropping ? cancelCropMode() : startCropMode());
+      btnAiBeautify.addEventListener('click', handleAiButtonClick);
+      mobileBtnAi.addEventListener('click', handleAiButtonClick);
       document.getElementById('btn-cancel-crop').addEventListener('click', cancelCropMode);
-      document.getElementById('btn-recrop-ai').addEventListener('click', startCropMode);
-      document.getElementById('btn-close-ai-chat').addEventListener('click', () => aiChatOverlay.classList.add('hidden'));
 
+      // ============================================================
+      // TRÍCH XUẤT ẢNH CROP + VECTOR NÉT CHỮ TRONG VÙNG CHỌN
+      // ============================================================
       function captureWorldRegionAsPng(rectWorld) {
         const scale = 2;
         const c = document.createElement('canvas');
@@ -1674,7 +2173,9 @@
           }
         });
         state.items.forEach(item => {
-          if (item.type === 'ai-image') {
+          if (item.type === 'ai-text') {
+            drawAiTextOnPaper(ctx, item);
+          } else if (item.type === 'ai-image') {
             const img = loadedImageCache.get(item.src);
             if (img && img.complete) ctx.drawImage(img, item.x, item.y, item.width, item.height);
           } else if (item.type === 'stroke' && item.tool !== 'highlighter') {
@@ -1685,189 +2186,359 @@
         return c.toDataURL('image/png');
       }
 
-      function finalizeCropAndOpenAIChat(rectWorld) {
-        cancelCropMode();
-        state.lastCropRectWorld = rectWorld;
-        state.lastCropDataUrl = captureWorldRegionAsPng(rectWorld);
-        aiCropPreviewImg.src = state.lastCropDataUrl;
-        aiCropDimensions.textContent = `${Math.round(rectWorld.width)} × ${Math.round(rectWorld.height)} px`;
-        aiMessagesList.innerHTML = '';
-        aiChatOverlay.classList.remove('hidden');
-        aiPromptInput.focus();
+      function extractVectorStrokesInRect(rectWorld) {
+        const matchedStrokes = [];
+        const vectorPayload = [];
+
+        for (const item of state.items) {
+          if (item.type !== 'stroke' || item.tool === 'highlighter') continue;
+          const pts = item.points || [];
+          if (pts.length === 0) continue;
+
+          // Kiểm tra số điểm nằm trong vùng khoanh chọn (cho phép lẹm nhẹ 6px)
+          const pad = 6;
+          let insideCount = 0;
+          for (const p of pts) {
+            if (
+              p.x >= rectWorld.x - pad &&
+              p.x <= rectWorld.x + rectWorld.width + pad &&
+              p.y >= rectWorld.y - pad &&
+              p.y <= rectWorld.y + rectWorld.height + pad
+            ) {
+              insideCount++;
+            }
+          }
+
+          if (insideCount / pts.length >= 0.5) {
+            matchedStrokes.push(item);
+
+            // Giảm mẫu nhẹ nếu nét quá dày đặc điểm và chuẩn hoá toạ độ về khung crop (0..width, 0..height)
+            const step = pts.length > 80 ? Math.ceil(pts.length / 80) : 1;
+            const normPts = [];
+            for (let i = 0; i < pts.length; i += step) {
+              normPts.push([
+                Math.round((pts[i].x - rectWorld.x) * 10) / 10,
+                Math.round((pts[i].y - rectWorld.y) * 10) / 10
+              ]);
+            }
+            const lastPt = pts[pts.length - 1];
+            const lastNorm = [
+              Math.round((lastPt.x - rectWorld.x) * 10) / 10,
+              Math.round((lastPt.y - rectWorld.y) * 10) / 10
+            ];
+            if (normPts.length === 0 || normPts[normPts.length - 1][0] !== lastNorm[0] || normPts[normPts.length - 1][1] !== lastNorm[1]) {
+              normPts.push(lastNorm);
+            }
+
+            vectorPayload.push({
+              tool: item.tool,
+              color: item.color,
+              width: Math.round(getEffectiveStrokeWidth(item.baseSize, item.sizeMode, item.zoomAtDraw) * 10) / 10,
+              points: normPts
+            });
+          }
+        }
+
+        return { matchedStrokes, vectorPayload };
       }
 
-      document.querySelectorAll('.ai-prompt-chip').forEach(chip => chip.addEventListener('click', () => {
-        aiPromptInput.value = chip.dataset.aiPrompt;
-        aiPromptInput.focus();
-      }));
+      // ============================================================
+      // GỌI OPENAI VỚI CẢ ẢNH CROP + VECTOR NÉT CHỮ (STRUCTURED JSON)
+      // ============================================================
+      async function callOpenAIHandwritingToPaperText(apiKey, cropDataUrl, vectorData, rectWorld) {
+        const systemPrompt = [
+          'Bạn là hệ thống nhận diện chữ viết tay và bố cục sổ tay chuyên nghiệp (tương đương GoodNotes / Apple Pencil Scribble / Nebo).',
+          'Bạn nhận được ĐỒNG THỜI: (1) Ảnh cắt từ trang giấy A4 và (2) Dữ liệu vector các nét bút (toạ độ [x, y] theo thứ tự thời gian viết, màu mực, độ dày nét) trong khung kích thước ' + Math.round(rectWorld.width) + 'x' + Math.round(rectWorld.height) + 'px.',
+          'Nhiệm vụ: Đọc chính xác nội dung chữ viết tay (tiếng Việt có dấu chuẩn, tiếng Anh, ký hiệu/công thức) dựa vào thứ tự nét vector để phân biệt các nét dễ nhầm, giữ nguyên ngắt dòng tự nhiên như người dùng viết, đồng thời ước lượng cỡ chữ, màu mực chính, căn lề và độ đậm để gán trực tiếp thành văn bản trên mặt giấy.',
+          'Chỉ trả về JSON hợp lệ theo schema được yêu cầu, không giải thích dài dòng.'
+        ].join(' ');
 
-      function generateLocalBeautifiedImage(cropDataUrl) {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            const c = document.createElement('canvas');
-            c.width = img.width;
-            c.height = img.height;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, c.width, c.height);
-            ctx.filter = 'contrast(145%) saturate(120%)';
-            ctx.drawImage(img, 0, 0);
-            ctx.filter = 'none';
-            ctx.strokeStyle = 'rgba(37, 99, 235, 0.25)';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
-            resolve(c.toDataURL('image/png'));
-          };
-          img.src = cropDataUrl;
+        const userVectorSummary = JSON.stringify({
+          cropBoxPx: { width: Math.round(rectWorld.width), height: Math.round(rectWorld.height) },
+          paperType: state.paperType,
+          strokeCount: vectorData.length,
+          strokes: vectorData
         });
-      }
 
-      async function callOpenAIWithCroppedImage(apiKey, cropDataUrl, promptText) {
         const response = await fetch('https://api.openai.com/v1/responses', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            input: [{
-              role: 'user',
-              content: [
-                { type: 'input_text', text: `Bạn là trợ lý sổ tay thông minh. Hãy phân tích vùng ảnh viết tay/phác thảo này theo yêu cầu: "${promptText}". Trả lời ngắn gọn, rõ ràng bằng tiếng Việt để người dùng chèn lên trang ghi chú.` },
-                { type: 'input_image', image_url: cropDataUrl }
-              ]
-            }]
+            model: 'gpt-4o',
+            input: [
+              {
+                role: 'system',
+                content: [{ type: 'input_text', text: systemPrompt }]
+              },
+              {
+                role: 'user',
+                content: [
+                  {
+                    type: 'input_text',
+                    text: `Dữ liệu vector nét chữ theo thứ tự viết (toạ độ tương đối trong vùng crop):
+${userVectorSummary}`
+                  },
+                  {
+                    type: 'input_image',
+                    image_url: cropDataUrl,
+                    detail: 'high'
+                  }
+                ]
+              }
+            ],
+            text: {
+              format: {
+                type: 'json_schema',
+                name: 'paper_text_placement',
+                strict: true,
+                schema: {
+                  type: 'object',
+                  properties: {
+                    text: {
+                      type: 'string',
+                      description: 'Văn bản đã nhận diện chuẩn xác, giữ nguyên xuống dòng hợp lý.'
+                    },
+                    fontSize: {
+                      type: 'number',
+                      description: 'Cỡ chữ phong cách Tiny Notes gọn nhẹ vừa lọt dòng kẻ sổ tay (từ 13 đến 18px; chữ thường khoảng 15px, ghi chú nhỏ 13.5px, tiêu đề 17-18px).'
+                    },
+                    color: {
+                      type: 'string',
+                      description: 'Mã màu hex của nét chữ chính (ví dụ #18181b, #2563eb, #e11d48).'
+                    },
+                    align: {
+                      type: 'string',
+                      enum: ['left', 'center', 'right'],
+                      description: 'Căn lề phù hợp với bố cục vùng viết.'
+                    },
+                    weight: {
+                      type: 'string',
+                      enum: ['normal', 'bold'],
+                      description: 'Độ đậm chữ (bold nếu là tiêu đề hoặc viết nét to đậm).'
+                    },
+                    italic: {
+                      type: 'boolean',
+                      description: 'Chữ nghiêng nếu nét viết nghiêng rõ rệt hoặc là ghi chú phụ.'
+                    }
+                  },
+                  required: ['text', 'fontSize', 'color', 'align', 'weight', 'italic'],
+                  additionalProperties: false
+                }
+              }
+            }
           })
         });
+
         if (!response.ok) {
           const errorData = await response.json().catch(() => null);
-          throw new Error(errorData?.error?.message || `OpenAI API trả về lỗi ${response.status}`);
+          throw new Error(errorData?.error?.message || `OpenAI API lỗi ${response.status}`);
         }
+
         const data = await response.json();
-        const outputText = data.output?.flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('\n').trim();
-        if (!outputText) throw new Error('OpenAI không trả về nội dung văn bản.');
-        return outputText;
-      }
+        const rawJsonText = data.output
+          ?.flatMap(item => item.content || [])
+          .filter(item => item.type === 'output_text')
+          .map(item => item.text)
+          .join('')
+          .trim();
 
-      function renderTextAsNoteImage(text, rectWorld) {
-        const scale = 2;
-        const w = Math.max(180, Math.round(rectWorld.width));
-        const h = Math.max(80, Math.round(rectWorld.height));
-        const c = document.createElement('canvas');
-        c.width = w * scale;
-        c.height = h * scale;
-        const ctx = c.getContext('2d');
-        ctx.scale(scale, scale);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#DBEAFE';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(1, 1, w - 2, h - 2);
-        ctx.fillStyle = '#0F172A';
-        ctx.font = '500 14px Inter, sans-serif';
-        const words = text.replace(/\*\*/g, '').split(/\s+/);
-        let line = '';
-        let y = 24;
-        const maxWidth = w - 24;
-        for (let i = 0; i < words.length; i++) {
-          const testLine = line + words[i] + ' ';
-          if (ctx.measureText(testLine).width > maxWidth && i > 0) {
-            ctx.fillText(line.trim(), 12, y);
-            line = words[i] + ' ';
-            y += 20;
-            if (y > h - 14) break;
-          } else line = testLine;
+        if (!rawJsonText) {
+          throw new Error('OpenAI không trả về dữ liệu văn bản.');
         }
-        if (y <= h - 12) ctx.fillText(line.trim(), 12, y);
-        return c.toDataURL('image/png');
+
+        return JSON.parse(rawJsonText);
       }
 
-      function applyResultOntoPaper(imageDataUrl) {
-        if (!state.lastCropRectWorld) return;
-        const rect = state.lastCropRectWorld;
-        state.items.push({ type: 'ai-image', src: imageDataUrl, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-        state.redoStack = [];
+      // Thực hiện nhận diện & gắn thẳng thành văn bản trên giấy ngay sau khi khoanh xong (không hỏi lại)
+      async function processCroppedRegionDirectly(rectWorld) {
+        cancelCropMode();
+
+        const apiKey = getSavedApiKey();
+        if (!apiKey) {
+          openMissingApiKeyPopup(true);
+          return;
+        }
+
+        const { matchedStrokes, vectorPayload } = extractVectorStrokesInRect(rectWorld);
+        if (matchedStrokes.length === 0) {
+          showToast('Không tìm thấy nét viết tay nào trong vùng đã chọn');
+          return;
+        }
+
+        const cropDataUrl = captureWorldRegionAsPng(rectWorld);
+
+        state.isAiBusy = true;
+        aiProcessingPill.classList.remove('hidden');
+
+        try {
+          const parsed = await callOpenAIHandwritingToPaperText(apiKey, cropDataUrl, vectorPayload, rectWorld);
+          const recognizedText = (parsed.text || '').trim();
+
+          if (!recognizedText) {
+            showToast('AI không nhận diện được chữ trong vùng chọn');
+            return;
+          }
+
+          // Thay thế các nét viết tay gốc bằng đối tượng văn bản vector trên mặt giấy (có thể Undo để lấy lại nét gốc)
+          const removeSet = new Set(matchedStrokes);
+          state.items = state.items.filter(it => !removeSet.has(it));
+
+          const dominantColor = parsed.color && /^#[0-9a-fA-F]{6}$/.test(parsed.color)
+            ? parsed.color
+            : (matchedStrokes[0]?.color || '#18181b');
+
+          const textItem = {
+            type: 'ai-text',
+            text: recognizedText,
+            x: rectWorld.x,
+            y: rectWorld.y,
+            width: Math.max(100, rectWorld.width),
+            height: rectWorld.height,
+            fontSize: Math.max(12.5, Math.min(19, Number(parsed.fontSize) || 15.5)),
+            color: dominantColor,
+            align: parsed.align || 'left',
+            weight: parsed.weight || 'normal',
+            italic: Boolean(parsed.italic),
+            replacedStrokes: matchedStrokes
+          };
+
+          state.items.push(textItem);
+          state.selectedObject = textItem;
+          state.redoStack = [];
+          updateHistoryButtons();
+          renderInkLayer();
+          renderUILayer();
+          saveNotebookToStorage(true);
+          showToast('Đã gắn văn bản lên giấy (kéo để chỉnh vị trí hoặc Ctrl+Z hoàn tác)');
+        } catch (err) {
+          showToast(`Lỗi OpenAI: ${err.message}`, 3600);
+        } finally {
+          state.isAiBusy = false;
+          aiProcessingPill.classList.add('hidden');
+        }
+      }
+
+      function findAiTextObjectAtWorld(wx, wy) {
+        for (let i = state.items.length - 1; i >= 0; i--) {
+          const item = state.items[i];
+          if (item.type !== 'ai-text') continue;
+          const box = item.computedBox || { x: item.x, y: item.y, width: item.width || 160, height: item.height || 32 };
+          if (wx >= box.x - 6 && wx <= box.x + box.width + 6 && wy >= box.y - 6 && wy <= box.y + box.height + 6) {
+            return item;
+          }
+        }
+        return null;
+      }
+
+      function startInlineObjectEdit(obj) {
+        if (!obj || obj.type !== 'ai-text') return;
+        state.editingObject = obj;
+        objectToolbar.classList.add('hidden');
+        const box = obj.computedBox || { x: obj.x, y: obj.y, width: obj.width || 180, height: obj.height || 40 };
+        const p1 = worldToScreen(box.x - 2, box.y - 2);
+        const p2 = worldToScreen(box.x + Math.max(box.width, 140) + 6, box.y + Math.max(box.height, 36) + 8);
+
+        inlineObjectEditor.value = obj.text || '';
+        inlineObjectEditor.style.left = `${Math.max(8, Math.round(p1.x))}px`;
+        inlineObjectEditor.style.top = `${Math.max(54, Math.round(p1.y))}px`;
+        inlineObjectEditor.style.width = `${Math.min(state.viewW - 16, Math.max(150, Math.round(p2.x - p1.x)))}px`;
+        inlineObjectEditor.style.height = `${Math.min(state.viewH - 110, Math.max(52, Math.round(p2.y - p1.y)))}px`;
+        inlineObjectEditor.style.fontSize = `${Math.round((obj.fontSize || 15.5) * state.zoom)}px`;
+        inlineObjectEditor.style.color = obj.color || '#18181b';
+        inlineObjectEditor.style.fontWeight = obj.weight === 'bold' ? '600' : '400';
+        inlineObjectEditor.style.fontStyle = obj.italic ? 'italic' : 'normal';
+        inlineObjectEditor.classList.remove('hidden');
+        renderUILayer();
+        setTimeout(() => {
+          inlineObjectEditor.focus();
+          inlineObjectEditor.select();
+        }, 20);
+      }
+
+      function commitInlineObjectEdit() {
+        const obj = state.editingObject;
+        if (!obj) return;
+        const newText = inlineObjectEditor.value.trim();
+        state.editingObject = null;
+        inlineObjectEditor.classList.add('hidden');
+        if (newText) {
+          obj.text = newText;
+        } else {
+          state.items = state.items.filter(it => it !== obj);
+          if (state.selectedObject === obj) state.selectedObject = null;
+        }
+        renderInkLayer();
+        renderUILayer();
+        saveNotebookToStorage(true);
+      }
+
+      inlineObjectEditor.addEventListener('blur', commitInlineObjectEdit);
+      inlineObjectEditor.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          commitInlineObjectEdit();
+        } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          commitInlineObjectEdit();
+        }
+      });
+
+      uiCanvas.addEventListener('dblclick', (e) => {
+        const worldPt = screenToWorld(e.clientX, e.clientY);
+        const hitObj = findAiTextObjectAtWorld(worldPt.x, worldPt.y);
+        if (hitObj) {
+          state.selectedObject = hitObj;
+          startInlineObjectEdit(hitObj);
+        }
+      });
+
+      document.getElementById('btn-obj-font-dec').addEventListener('click', () => {
+        if (!state.selectedObject) return;
+        state.selectedObject.fontSize = Math.max(12, Math.round(((state.selectedObject.fontSize || 15.5) - 1) * 10) / 10);
+        renderInkLayer();
+        renderUILayer();
+        saveNotebookToStorage(true);
+      });
+
+      document.getElementById('btn-obj-font-inc').addEventListener('click', () => {
+        if (!state.selectedObject) return;
+        state.selectedObject.fontSize = Math.min(22, Math.round(((state.selectedObject.fontSize || 15.5) + 1) * 10) / 10);
+        renderInkLayer();
+        renderUILayer();
+        saveNotebookToStorage(true);
+      });
+
+      document.getElementById('btn-obj-bold').addEventListener('click', () => {
+        if (!state.selectedObject) return;
+        state.selectedObject.weight = state.selectedObject.weight === 'bold' ? 'normal' : 'bold';
+        renderInkLayer();
+        renderUILayer();
+        saveNotebookToStorage(true);
+      });
+
+      document.getElementById('btn-obj-italic').addEventListener('click', () => {
+        if (!state.selectedObject) return;
+        state.selectedObject.italic = !state.selectedObject.italic;
+        renderInkLayer();
+        renderUILayer();
+        saveNotebookToStorage(true);
+      });
+
+      document.getElementById('btn-obj-edit').addEventListener('click', () => {
+        if (state.selectedObject) startInlineObjectEdit(state.selectedObject);
+      });
+
+      document.getElementById('btn-obj-delete').addEventListener('click', () => {
+        if (!state.selectedObject) return;
+        state.items = state.items.filter(it => it !== state.selectedObject);
+        state.selectedObject = null;
         updateHistoryButtons();
         renderInkLayer();
+        renderUILayer();
         saveNotebookToStorage(true);
-        aiChatOverlay.classList.add('hidden');
-        showToast('Đã áp dụng kết quả AI lên trang A4');
-      }
-
-      document.getElementById('ai-prompt-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const promptText = aiPromptInput.value.trim() || 'Làm đẹp và làm rõ nét vùng ghi chú này';
-        if (!state.lastCropDataUrl || !state.lastCropRectWorld) return;
-        aiPromptInput.value = '';
-
-        const userBubble = document.createElement('div');
-        userBubble.className = 'ml-auto max-w-[85%] bg-blue-600 text-white rounded-2xl rounded-br-xs px-3 py-2 text-xs';
-        userBubble.textContent = promptText;
-        aiMessagesList.appendChild(userBubble);
-
-        const loadingBubble = document.createElement('div');
-        loadingBubble.className = 'mr-auto bg-slate-100 text-slate-600 rounded-2xl rounded-bl-xs px-3 py-2 text-xs flex items-center gap-2';
-        loadingBubble.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-600 animate-ping"></span><span>AI đang phân tích & làm đẹp...</span>';
-        aiMessagesList.appendChild(loadingBubble);
-        aiMessagesList.scrollTop = aiMessagesList.scrollHeight;
-
-        const savedApiKey = localStorage.getItem(API_KEY_STORAGE) || '';
-        try {
-          let resultImageUrl = '';
-          let replyText = '';
-          if (savedApiKey) {
-            replyText = await callOpenAIWithCroppedImage(savedApiKey, state.lastCropDataUrl, promptText);
-            resultImageUrl = renderTextAsNoteImage(replyText, state.lastCropRectWorld);
-          } else {
-            await new Promise(r => setTimeout(r, 450));
-            resultImageUrl = await generateLocalBeautifiedImage(state.lastCropDataUrl);
-            replyText = 'Đã làm sắc nét mực và cân chỉnh độ tương phản vùng chọn.';
-          }
-          loadingBubble.remove();
-
-          const aiReply = document.createElement('div');
-          aiReply.className = 'mr-auto max-w-[92%] bg-slate-100 border border-slate-200/80 text-slate-800 rounded-2xl rounded-bl-xs p-2.5 text-xs space-y-2';
-          const replyTextElement = document.createElement('p');
-          replyTextElement.className = 'leading-relaxed';
-          replyTextElement.textContent = replyText;
-          const resultImage = document.createElement('img');
-          resultImage.src = resultImageUrl;
-          resultImage.className = 'w-full max-h-28 object-contain bg-white rounded-lg border border-slate-200';
-          resultImage.alt = 'Kết quả AI';
-          const applyButton = document.createElement('button');
-          applyButton.type = 'button';
-          applyButton.className = 'w-full py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] transition';
-          applyButton.textContent = 'Áp dụng đè lên giấy A4';
-          applyButton.addEventListener('click', () => applyResultOntoPaper(resultImageUrl));
-          aiReply.append(replyTextElement, resultImage, applyButton);
-          aiMessagesList.appendChild(aiReply);
-          aiMessagesList.scrollTop = aiMessagesList.scrollHeight;
-        } catch (err) {
-          loadingBubble.textContent = `Không thể xử lý với OpenAI: ${err.message}`;
-        }
-      });
-
-      const aiChatHeader = document.getElementById('ai-chat-header');
-      let isDraggingChat = false;
-      let chatDragOffset = { x: 0, y: 0 };
-
-      aiChatHeader.addEventListener('pointerdown', (e) => {
-        if (window.innerWidth < 768 || e.target.closest('button')) return;
-        isDraggingChat = true;
-        const rect = aiChatOverlay.getBoundingClientRect();
-        chatDragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-        aiChatHeader.setPointerCapture(e.pointerId);
-      });
-      aiChatHeader.addEventListener('pointermove', (e) => {
-        if (!isDraggingChat) return;
-        aiChatOverlay.style.left = Math.max(8, Math.min(window.innerWidth - aiChatOverlay.offsetWidth - 8, e.clientX - chatDragOffset.x)) + 'px';
-        aiChatOverlay.style.top = Math.max(56, Math.min(window.innerHeight - aiChatOverlay.offsetHeight - 8, e.clientY - chatDragOffset.y)) + 'px';
-        aiChatOverlay.style.right = 'auto';
-        aiChatOverlay.style.bottom = 'auto';
-      });
-      aiChatHeader.addEventListener('pointerup', (e) => {
-        if (!isDraggingChat) return;
-        isDraggingChat = false;
-        if (aiChatHeader.hasPointerCapture(e.pointerId)) aiChatHeader.releasePointerCapture(e.pointerId);
       });
 
       window.addEventListener('keydown', (e) => {
@@ -1882,14 +2553,21 @@
         } else if (e.key === 'Escape') {
           closeAllPopovers();
           if (state.isCropping) cancelCropMode();
+          if (!apiKeyMissingModal.classList.contains('hidden')) {
+            apiKeyMissingModal.classList.add('hidden');
+            state.resumeCropAfterKey = false;
+          }
         }
       });
 
       window.addEventListener('resize', resizeCanvases);
-      initApiKeyUI();
+      syncApiKeyUI(getSavedApiKey());
       loadNotebookFromStorage();
       resizeCanvases();
       fitPageToWidth(true);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => renderInkLayer());
+      }
     })();
   </script>
 </body>
