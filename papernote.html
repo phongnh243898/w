@@ -56,6 +56,34 @@
       border-bottom: 1px solid #E2E8F0;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
+    .floating-pan-button {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      z-index: 30;
+      display: flex;
+      width: 2.5rem;
+      height: 2.5rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #E2E8F0;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+    }
+    .floating-pan-button svg {
+      width: 1rem;
+      height: 1rem;
+    }
+    #popover-more .menu-vertical-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    #popover-more .menu-vertical-stack > button,
+    #popover-more .menu-vertical-stack > label {
+      width: 100%;
+    }
     /* Padding nút gọn gàng theo chuẩn Mobile và PC */
     .seg-tool-btn {
       padding: 4px 6px;
@@ -344,16 +372,16 @@
       <!-- KHU VỰC DÀNH RIÊNG CHO MOBILE (<= 768px) -->
       <div class="space-y-3 pb-3 border-b border-slate-100">
         <!-- Hàng 1: Quay lại, Làm lại & Làm đẹp AI -->
-        <div class="flex items-center gap-1.5">
-          <button type="button" id="mobile-btn-undo" class="icon-action-btn flex-1 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1" disabled>
+        <div class="menu-vertical-stack">
+          <button type="button" id="mobile-btn-undo" class="icon-action-btn w-full h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1" disabled>
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
             <span>Quay lại</span>
           </button>
-          <button type="button" id="mobile-btn-redo" class="icon-action-btn flex-1 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1" disabled>
+          <button type="button" id="mobile-btn-redo" class="icon-action-btn w-full h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1" disabled>
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
             <span>Làm lại</span>
           </button>
-          <button type="button" id="mobile-btn-ai" class="ai-minimal-btn h-8 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 shrink-0">
+          <button type="button" id="mobile-btn-ai" class="ai-minimal-btn w-full h-8 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
             <span>Làm đẹp AI</span>
           </button>
@@ -364,18 +392,19 @@
             <span class="text-xs font-semibold text-slate-800">Màu mực</span>
             <span id="mobile-color-hex-badge" class="text-[11px] font-mono text-slate-400 uppercase">#18181B</span>
           </div>
-          <div class="grid grid-cols-5 gap-2 justify-items-center">
-            <button type="button" data-color="#18181b" class="color-dot is-active w-6 h-6 rounded-full bg-[#18181b]" title="Đen"></button>
-            <button type="button" data-color="#2563eb" class="color-dot w-6 h-6 rounded-full bg-[#2563eb]" title="Xanh dương"></button>
-            <button type="button" data-color="#e11d48" class="color-dot w-6 h-6 rounded-full bg-[#e11d48]" title="Đỏ"></button>
-            <button type="button" data-color="#16a34a" class="color-dot w-6 h-6 rounded-full bg-[#16a34a]" title="Xanh lá"></button>
-            <button type="button" data-color="#facc15" class="color-dot w-6 h-6 rounded-full bg-[#facc15]" title="Vàng"></button>
-            <button type="button" data-color="#f97316" class="color-dot w-6 h-6 rounded-full bg-[#f97316]" title="Cam"></button>
-            <button type="button" data-color="#9333ea" class="color-dot w-6 h-6 rounded-full bg-[#9333ea]" title="Tím"></button>
-            <button type="button" data-color="#0891b2" class="color-dot w-6 h-6 rounded-full bg-[#0891b2]" title="Xanh ngọc"></button>
-            <button type="button" data-color="#64748b" class="color-dot w-6 h-6 rounded-full bg-[#64748b]" title="Xám"></button>
-            <label title="Chọn màu tự ý" class="color-dot relative w-6 h-6 rounded-full cursor-pointer flex items-center justify-center border border-slate-300" style="background: conic-gradient(from 0deg, #f43f5e, #eab308, #22c55e, #3b82f6, #a855f7, #f43f5e);">
-              <span class="w-2 h-2 rounded-full bg-white shadow-2xs"></span>
+          <div class="menu-vertical-stack">
+            <button type="button" data-color="#18181b" class="color-dot is-active w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Đen"><span class="w-4 h-4 rounded-full bg-[#18181b]"></span>Đen</button>
+            <button type="button" data-color="#2563eb" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Xanh dương"><span class="w-4 h-4 rounded-full bg-[#2563eb]"></span>Xanh dương</button>
+            <button type="button" data-color="#e11d48" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Đỏ"><span class="w-4 h-4 rounded-full bg-[#e11d48]"></span>Đỏ</button>
+            <button type="button" data-color="#16a34a" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Xanh lá"><span class="w-4 h-4 rounded-full bg-[#16a34a]"></span>Xanh lá</button>
+            <button type="button" data-color="#facc15" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Vàng"><span class="w-4 h-4 rounded-full bg-[#facc15]"></span>Vàng</button>
+            <button type="button" data-color="#f97316" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Cam"><span class="w-4 h-4 rounded-full bg-[#f97316]"></span>Cam</button>
+            <button type="button" data-color="#9333ea" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Tím"><span class="w-4 h-4 rounded-full bg-[#9333ea]"></span>Tím</button>
+            <button type="button" data-color="#0891b2" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Xanh ngọc"><span class="w-4 h-4 rounded-full bg-[#0891b2]"></span>Xanh ngọc</button>
+            <button type="button" data-color="#64748b" class="color-dot w-full h-8 rounded-lg bg-slate-50 flex items-center gap-2 px-2 text-left text-xs" title="Xám"><span class="w-4 h-4 rounded-full bg-[#64748b]"></span>Xám</button>
+            <label title="Chọn màu tự ý" class="color-dot relative w-full h-8 px-2 rounded-lg cursor-pointer flex items-center gap-2 border border-slate-200 text-xs" style="background: #f8fafc;">
+              <span class="w-4 h-4 rounded-full border border-slate-300" style="background: conic-gradient(from 0deg, #f43f5e, #eab308, #22c55e, #3b82f6, #a855f7, #f43f5e);"></span>
+              Chọn màu khác
               <input type="color" id="mobile-custom-color-picker" value="#18181b" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
             </label>
           </div>
@@ -391,43 +420,43 @@
             <input type="range" id="mobile-stroke-size-slider" min="1" max="24" step="0.5" value="3" class="pk-slider w-full">
             <span class="w-3 h-3 rounded-full bg-slate-800 shrink-0"></span>
           </div>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" data-preset-size="1.5" class="preset-size-btn py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">1.5px</button>
-            <button type="button" data-preset-size="3" class="preset-size-btn is-active py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">3px</button>
-            <button type="button" data-preset-size="6" class="preset-size-btn py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">6px</button>
-            <button type="button" data-preset-size="12" class="preset-size-btn py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">12px</button>
+          <div class="menu-vertical-stack">
+            <button type="button" data-preset-size="1.5" class="preset-size-btn w-full py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">1.5px</button>
+            <button type="button" data-preset-size="3" class="preset-size-btn is-active w-full py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">3px</button>
+            <button type="button" data-preset-size="6" class="preset-size-btn w-full py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">6px</button>
+            <button type="button" data-preset-size="12" class="preset-size-btn w-full py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition">12px</button>
           </div>
           <div class="pt-1 flex items-center justify-between gap-2">
             <span class="text-[11px] font-medium text-slate-500">Chế độ nét:</span>
-            <div class="flex bg-slate-100 p-0.5 rounded-lg">
-              <button type="button" id="mobile-mode-fixed-btn" class="px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs text-[11px] font-semibold transition">Cố định px</button>
-              <button type="button" id="mobile-mode-zoom-btn" class="px-2 py-1 rounded-md text-slate-500 hover:text-slate-900 text-[11px] font-semibold transition">Theo Zoom</button>
+            <div class="menu-vertical-stack w-1/2 bg-slate-100 p-0.5 rounded-lg">
+              <button type="button" id="mobile-mode-fixed-btn" class="w-full px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs text-[11px] font-semibold transition">Cố định px</button>
+              <button type="button" id="mobile-mode-zoom-btn" class="w-full px-2 py-1 rounded-md text-slate-500 hover:text-slate-900 text-[11px] font-semibold transition">Theo Zoom</button>
             </div>
           </div>
         </div>
         <!-- Hàng 4: Chọn loại trang giấy A4 -->
         <div class="pt-2.5 border-t border-slate-100">
           <div class="text-xs font-semibold text-slate-800 mb-2">Loại trang giấy A4</div>
-          <div class="grid grid-cols-2 gap-1.5">
-            <button type="button" data-paper="ruled" data-paper-label="Kẻ ngang" class="paper-card-btn is-active flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
+          <div class="menu-vertical-stack">
+            <button type="button" data-paper="ruled" data-paper-label="Kẻ ngang" class="paper-card-btn is-active w-full flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
               <span class="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-blue-600">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="3" y1="4.5" x2="13" y2="4.5"/><line x1="3" y1="8" x2="13" y2="8"/><line x1="3" y1="11.5" x2="13" y2="11.5"/></svg>
               </span>
               <span class="text-xs font-semibold text-slate-800">Kẻ ngang</span>
             </button>
-            <button type="button" data-paper="grid" data-paper-label="Ô li" class="paper-card-btn flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
+            <button type="button" data-paper="grid" data-paper-label="Ô li" class="paper-card-btn w-full flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
               <span class="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-700">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5.5 2.5v11M10.5 2.5v11M2.5 5.5h11M2.5 10.5h11"/></svg>
               </span>
               <span class="text-xs font-semibold text-slate-800">Ô li</span>
             </button>
-            <button type="button" data-paper="dotted" data-paper-label="Chấm bi" class="paper-card-btn flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
+            <button type="button" data-paper="dotted" data-paper-label="Chấm bi" class="paper-card-btn w-full flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
               <span class="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-700">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><circle cx="4.5" cy="4.5" r="1"/><circle cx="8" cy="4.5" r="1"/><circle cx="11.5" cy="4.5" r="1"/><circle cx="4.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="11.5" cy="8" r="1"/><circle cx="4.5" cy="11.5" r="1"/><circle cx="8" cy="11.5" r="1"/><circle cx="11.5" cy="11.5" r="1"/></svg>
               </span>
               <span class="text-xs font-semibold text-slate-800">Chấm bi</span>
             </button>
-            <button type="button" data-paper="plain" data-paper-label="Trắng trơn" class="paper-card-btn flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
+            <button type="button" data-paper="plain" data-paper-label="Trắng trơn" class="paper-card-btn w-full flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
               <span class="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-700">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/></svg>
               </span>
@@ -439,11 +468,11 @@
       <!-- Thu phóng & Fit trang -->
       <div class="flex items-center justify-between px-1">
         <span class="text-xs font-semibold text-slate-700">Thu phóng</span>
-        <div class="flex items-center bg-slate-100 rounded-lg p-0.5 text-xs font-semibold text-slate-800 gap-0.5">
-          <button type="button" id="btn-zoom-out" title="Thu nhỏ" class="w-7 h-6 rounded-md hover:bg-white flex items-center justify-center transition">−</button>
-          <span id="zoom-percent-label" class="px-1.5 text-[11px] tabular-nums">100%</span>
-          <button type="button" id="btn-zoom-in" title="Phóng to" class="w-7 h-6 rounded-md hover:bg-white flex items-center justify-center transition">+</button>
-          <button type="button" id="btn-zoom-fit" title="Fit vừa chiều rộng trang A4" class="px-2 h-6 rounded-md bg-white text-blue-600 shadow-2xs text-[11px] font-semibold transition">Fit</button>
+        <div class="menu-vertical-stack bg-slate-100 rounded-lg p-1 text-xs font-semibold text-slate-800 w-1/2">
+          <button type="button" id="btn-zoom-in" title="Phóng to" class="zoom-control-btn w-full h-7 rounded-md hover:bg-white transition">Phóng to +</button>
+          <span id="zoom-percent-label" class="px-1.5 text-[11px] tabular-nums text-center">100%</span>
+          <button type="button" id="btn-zoom-out" title="Thu nhỏ" class="zoom-control-btn w-full h-7 rounded-md hover:bg-white transition">Thu nhỏ −</button>
+          <button type="button" id="btn-zoom-fit" title="Fit vừa chiều rộng trang A4" class="zoom-control-btn w-full px-2 h-7 rounded-md bg-white text-blue-600 shadow-2xs text-[11px] font-semibold transition">Vừa trang</button>
         </div>
       </div>
       <!-- Cấu hình OpenAI API Key -->
@@ -476,15 +505,15 @@
           <span>Xuất ảnh PNG</span>
         </button>
         <div class="my-1 border-t border-slate-100"></div>
-        <button type="button" id="btn-clear" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-rose-50 text-rose-600 text-xs font-semibold transition">
+        <button type="button" id="btn-clear" title="Xoá nội dung trên tất cả trang và trở về một trang trống" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           <span>Xoá toàn bộ trang</span>
         </button>
       </div>
     </div>
   </header>
-  <button id="tool-pan" data-tool="pan" type="button" aria-label="Kéo trang" title="Kéo trang (Tự động khoá Ngang hoặc Dọc)" class="seg-tool-btn fixed bottom-5 right-5 z-30 h-12 w-12 rounded-full bg-white text-slate-700 shadow-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50">
-    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+  <button id="tool-pan" data-tool="pan" type="button" aria-label="Kéo trang" title="Kéo trang (Tự động khoá Ngang hoặc Dọc)" class="floating-pan-button seg-tool-btn text-slate-700 hover:bg-slate-50">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
   </button>
   <!-- BADGE TRẠNG THÁI KHOÁ TRỤC KÉO (NGANG / DỌC) -->
   <div id="pan-lock-badge" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-slate-900/90 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-lg flex items-center gap-2 backdrop-blur-md">
@@ -683,6 +712,7 @@
         if (zoomLabel) zoomLabel.textContent = pct;
       }
       function applyZoomAtPoint(newZoom, pivotScreenX, pivotScreenY) {
+        if (state.tool !== 'pan') return;
         const clamped = Math.min(3.0, Math.max(0.35, newZoom));
         const worldBefore = screenToWorld(pivotScreenX, pivotScreenY);
         state.zoom = clamped;
@@ -1019,6 +1049,11 @@
         if (state.activePointers.size === 2) {
           state.activeStroke = null;
           state.isPointerDown = false;
+          state.activePointerId = null;
+          if (state.tool !== 'pan') {
+            renderInkLayer();
+            return;
+          }
           const pts = Array.from(state.activePointers.values());
           state.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           state.pinchStartZoom = state.zoom;
@@ -1080,6 +1115,7 @@
         }
         // Xử lý Pinch-to-Zoom 2 ngón
         if (state.activePointers.size === 2) {
+          if (state.tool !== 'pan') return;
           const pts = Array.from(state.activePointers.values());
           const newDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           if (state.pinchStartDist > 10) {
@@ -1193,6 +1229,7 @@
       // Hỗ trợ Ctrl + Cuộn chuột để Zoom trên PC (chặn cuộn mặc định)
       viewport.addEventListener('wheel', (e) => {
         e.preventDefault();
+        if (state.tool !== 'pan') return;
         if (e.ctrlKey || e.metaKey) {
           const factor = e.deltaY < 0 ? 1.1 : 0.9;
           applyZoomAtPoint(state.zoom * factor, e.clientX, e.clientY);
@@ -1208,6 +1245,9 @@
       function setActiveTool(toolName) {
         state.tool = toolName;
         if (state.isCropping) cancelCropMode();
+        document.querySelectorAll('.zoom-control-btn').forEach(button => {
+          button.disabled = toolName !== 'pan';
+        });
         toolButtons.forEach(btn => {
           btn.classList.toggle('is-active', btn.dataset.tool === toolName);
         });
@@ -1406,6 +1446,9 @@
       mobileBtnUndo.addEventListener('click', undoLastItem);
       mobileBtnRedo.addEventListener('click', redoLastItem);
       // Zoom buttons trong menu
+      document.querySelectorAll('.zoom-control-btn').forEach(button => {
+        button.disabled = state.tool !== 'pan';
+      });
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
         applyZoomAtPoint(state.zoom + 0.15, state.viewW / 2, state.viewH / 2);
       });
